@@ -6,6 +6,9 @@ import {
     SwaggerModule,
 } from '@nestjs/swagger';
 import { ApiGatewayModule } from './api-gateway.module';
+import {
+    RpcToHttpExceptionFilter,
+} from './filters/rpc-to-http-exception.filter';
 
 async function bootstrap(): Promise<void> {
     const app = await NestFactory.create(
@@ -46,12 +49,17 @@ async function bootstrap(): Promise<void> {
         }),
     );
 
+    app.useGlobalFilters(
+        new RpcToHttpExceptionFilter(),
+    );
+
     const swaggerConfig = new DocumentBuilder()
         .setTitle('Découverte Québec API')
         .setDescription(
             'Documentation de l’API du projet Découverte Québec',
         )
         .setVersion('1.0')
+        .addBearerAuth()
         .addTag('Santé')
         .addTag('Lieux')
         .addTag('Régions')

@@ -4,6 +4,7 @@ import {
     Controller,
     Delete,
     Get,
+    HttpCode,
     Inject,
     NotFoundException,
     Param,
@@ -11,10 +12,13 @@ import {
     Patch,
     Post,
     Query,
+    Req,
+    UseGuards,
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import {
     ApiBadRequestResponse,
+    ApiBearerAuth,
     ApiBody,
     ApiNotFoundResponse,
     ApiOkResponse,
@@ -34,6 +38,7 @@ import { PlaceResponseDto } from './dto/place-response.dto';
 import { PlacesResponseDto } from './dto/places-response.dto';
 import { RegionCountResponseDto } from './dto/region-count-response.dto';
 import { RegionDetailsResponseDto } from './dto/region-details-response.dto';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
 
 interface ServiceHealth {
     service: string;
@@ -107,6 +112,27 @@ interface ModifierStatutUtilisateurBody {
     estActif: boolean;
 }
 
+interface InscriptionBody {
+    email: string;
+    prenom: string;
+    nom: string;
+    password: string;
+    displayName?: string;
+}
+
+interface ConnexionBody {
+    email: string;
+    password: string;
+}
+
+interface RafraichissementBody {
+    refreshToken: string;
+}
+
+interface DeconnexionBody {
+    refreshToken: string;
+}
+
 @ApiTags('Lieux', 'Régions')
 @Controller('api')
 export class ApiGatewayController {
@@ -125,6 +151,9 @@ export class ApiGatewayController {
 
         @Inject('USERS_SERVICE')
         private readonly usersClient: ClientProxy,
+
+        @Inject('AUTH_SERVICE')
+        private readonly authClient: ClientProxy,
     ) { }
 
     @ApiTags('Santé')
@@ -1213,6 +1242,317 @@ export class ApiGatewayController {
         }
 
         return placeIdNombre;
+    }
+
+    // ======================================================
+    // AUTHENTIFICATION
+    // ======================================================
+
+    @ApiTags('Authentification')
+    @ApiOperation({
+        summary:
+            'Vérifier l’état du service d’authentification',
+    })
+    @ApiOkResponse({
+        description:
+            'Auth Service fonctionnel',
+    })
+    @Get('auth/health')
+    getAuthHealth(): Observable<ServiceHealth> {
+        return this.authClient.send<ServiceHealth>(
+            {
+                cmd: 'auth.health',
+            },
+            {},
+        );
+    }
+
+    @ApiTags('Authentification')
+    @ApiOperation({
+        summary:
+            'Créer un nouveau compte utilisateur',
+        description:
+            'Inscrit un utilisateur en transmettant son mot de passe au Auth Service. Le mot de passe est haché avec bcrypt avant la création de l’utilisateur.',
+    })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            required: [
+                'email',
+                'prenom',
+                'nom',
+                'password',
+            ],
+            properties: {
+                email: {
+                    type: 'string',
+                    format: 'email',
+                    example: 'sabrina@example.com',
+                },
+                prenom: {
+                    type: 'string',
+                    example: 'Sabrina',
+                },
+                nom: {
+                    type: 'string',
+                    example: 'Ouali',
+                },
+                password: {
+                    type: 'string',
+                    format: 'password',
+                    example: 'MotDePasse123!',
+                    minLength: 8,
+                },
+                displayName: {
+                    type: 'string',
+                    example: 'Sabrina O.',
+                },
+            },
+        },
+    })
+    @ApiOkResponse({
+        description:
+            'Compte utilisateur créé avec succès',
+    })
+    @ApiBadRequestResponse({
+        description:
+            'Données d’inscription manquantes ou invalides',
+    })
+    @Post('auth/register')
+    inscrireUtilisateur(
+        @Body()
+        body: InscriptionBody,
+    ) {
+        return this.authClient.send(
+            {
+                cmd: 'auth.register',
+            },
+            {
+                email:
+                    body?.email,
+                prenom:
+                    body?.prenom,
+                nom:
+                    body?.nom,
+                password:
+                    body?.password,
+                displayName:
+                    body?.displayName,
+            },
+        );
+    }
+
+    @ApiTags('Authentification')
+    @ApiOperation({
+        summary:
+            'Connecter un utilisateur',
+        description:
+            'Vérifie l’adresse courriel et le mot de passe de l’utilisateur. Le mot de passe est comparé au hash bcrypt enregistré dans la base de données.',
+    })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            required: [
+                'email',
+                'password',
+            ],
+            properties: {
+                email: {
+                    type: 'string',
+                    format: 'email',
+                    example:
+                        'auth.test3@example.com',
+                },
+                password: {
+                    type: 'string',
+                    format: 'password',
+                    example:
+                        'MotDePasse123!',
+                },
+            },
+        },
+    })
+    @ApiOkResponse({
+        description:
+            'Connexion réussie',
+    })
+    @ApiBadRequestResponse({
+        description:
+            'Adresse courriel ou mot de passe invalide',
+    })
+    @Post('auth/login')
+    @HttpCode(200)
+    async connecterUtilisateur(
+        @Body()
+        body: ConnexionBody,
+    ) {
+        return firstValueFrom(
+            this.authClient.send(
+                {
+                    cmd: 'auth.login',
+                },
+                {
+                    email:
+                        body?.email,
+                    password:
+                        body?.password,
+                },
+            ),
+        );
+    }
+
+    @ApiTags('Authentification')
+    @ApiOperation({
+        summary:
+            'Récupérer l’utilisateur connecté',
+        description:
+            'Retourne les informations de l’utilisateur contenues dans le jeton JWT.',
+    })
+    @ApiBearerAuth('access-token')
+    @ApiOkResponse({
+        description:
+            'Utilisateur authentifié avec succès',
+        schema: {
+            example: {
+                utilisateur: {
+                    userId: 3,
+                    email:
+                        'auth.test3@example.com',
+                    role: 'USER',
+                },
+            },
+        },
+    })
+    @UseGuards(JwtAuthGuard)
+    @Get('auth/me')
+    getUtilisateurConnecte(
+        @Req()
+        request: {
+            user: {
+                userId: number;
+                email: string;
+                role: string;
+            };
+        },
+    ) {
+        return {
+            utilisateur:
+                request.user,
+        };
+    }
+
+    @ApiTags('Authentification')
+    @ApiOperation({
+        summary:
+            'Renouveler le jeton d’accès',
+        description:
+            'Utilise un refresh token valide afin de générer un nouvel access token sans redemander le mot de passe.',
+    })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            required: [
+                'refreshToken',
+            ],
+            properties: {
+                refreshToken: {
+                    type: 'string',
+                    example:
+                        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+                },
+            },
+        },
+    })
+    @ApiOkResponse({
+        description:
+            'Jeton d’accès renouvelé avec succès',
+        schema: {
+            example: {
+                accessToken:
+                    'eyJhbGciOiJIUzI1NiIs...',
+                accessTokenExpiresIn:
+                    '15m',
+                message:
+                    'Jeton d’accès renouvelé avec succès.',
+            },
+        },
+    })
+    @ApiBadRequestResponse({
+        description:
+            'Refresh token manquant, invalide, expiré ou révoqué',
+    })
+    @Post('auth/refresh')
+    @HttpCode(200)
+    async rafraichirAccessToken(
+        @Body()
+        body: RafraichissementBody,
+    ) {
+        return firstValueFrom(
+            this.authClient.send(
+                {
+                    cmd: 'auth.refresh',
+                },
+                {
+                    refreshToken:
+                        body?.refreshToken,
+                },
+            ),
+        );
+    }
+
+    @ApiTags('Authentification')
+    @ApiOperation({
+        summary:
+            'Déconnecter un utilisateur',
+        description:
+            'Révoque le refresh token de l’utilisateur afin qu’il ne puisse plus être utilisé pour générer un nouveau jeton d’accès.',
+    })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            required: [
+                'refreshToken',
+            ],
+            properties: {
+                refreshToken: {
+                    type: 'string',
+                    example:
+                        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+                },
+            },
+        },
+    })
+    @ApiOkResponse({
+        description:
+            'Déconnexion réussie',
+        schema: {
+            example: {
+                message:
+                    'Déconnexion réussie.',
+            },
+        },
+    })
+    @ApiBadRequestResponse({
+        description:
+            'Refresh token manquant, invalide ou déjà révoqué',
+    })
+    @Post('auth/logout')
+    @HttpCode(200)
+    async deconnecterUtilisateur(
+        @Body()
+        body: DeconnexionBody,
+    ) {
+        return firstValueFrom(
+            this.authClient.send(
+                {
+                    cmd: 'auth.logout',
+                },
+                {
+                    refreshToken:
+                        body?.refreshToken,
+                },
+            ),
+        );
     }
 
     // ======================================================

@@ -4,6 +4,7 @@ import {
     Payload,
 } from '@nestjs/microservices';
 import { UsersServiceService } from './users-service.service';
+
 import type {
     CreerUtilisateurPayload,
     ModifierStatutUtilisateurPayload,
@@ -79,6 +80,36 @@ export class UsersServiceController {
         return this.usersService
             .trouverParEmail(
                 payload.email,
+            );
+    }
+
+    @MessagePattern({
+        cmd: 'users.findForAuth',
+    })
+    trouverPourAuthentification(
+        @Payload()
+        payload: TrouverUtilisateurEmailPayload,
+    ) {
+        return this.usersService
+            .trouverPourAuthentification(
+                payload.email,
+            );
+    }
+
+    // ==================================================
+    // MISE À JOUR DE LA DERNIÈRE CONNEXION
+    // ==================================================
+
+    @MessagePattern({
+        cmd: 'users.updateLastLogin',
+    })
+    mettreAJourDerniereConnexion(
+        @Payload()
+        payload: TrouverUtilisateurPayload,
+    ) {
+        return this.usersService
+            .mettreAJourDerniereConnexion(
+                Number(payload.id),
             );
     }
 

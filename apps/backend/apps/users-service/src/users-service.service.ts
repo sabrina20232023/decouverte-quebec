@@ -216,6 +216,96 @@ export class UsersServiceService {
     }
 
     // ==================================================
+    // RECHERCHE POUR AUTHENTIFICATION
+    // ==================================================
+
+    async trouverPourAuthentification(
+        email: string,
+    ) {
+        const emailNormalise =
+            this.normaliserEmail(email);
+
+        const utilisateur =
+            await this.prisma.user.findUnique({
+                where: {
+                    email:
+                        emailNormalise,
+                },
+
+                select: {
+                    id: true,
+                    email: true,
+                    prenom: true,
+                    nom: true,
+                    displayName: true,
+                    avatarUrl: true,
+                    role: true,
+                    estActif: true,
+                    emailVerifiedAt: true,
+                    lastLoginAt: true,
+                    passwordHash: true,
+                    createdAt: true,
+                    updatedAt: true,
+                },
+            });
+
+        if (!utilisateur) {
+            return null;
+        }
+
+        return utilisateur;
+    }
+
+    // ==================================================
+    // MISE À JOUR DE LA DERNIÈRE CONNEXION
+    // ==================================================
+
+    async mettreAJourDerniereConnexion(
+        id: number,
+    ) {
+        this.validerId(id);
+
+        const utilisateurExistant =
+            await this.prisma.user.findUnique({
+                where: {
+                    id,
+                },
+                select: {
+                    id: true,
+                },
+            });
+
+        if (!utilisateurExistant) {
+            throw new RpcException(
+                'Utilisateur introuvable.',
+            );
+        }
+
+        const utilisateur =
+            await this.prisma.user.update({
+                where: {
+                    id,
+                },
+
+                data: {
+                    lastLoginAt:
+                        new Date(),
+                },
+
+                select: {
+                    id: true,
+                    lastLoginAt: true,
+                },
+            });
+
+        return {
+            utilisateur,
+            message:
+                'Dernière connexion mise à jour avec succès.',
+        };
+    }
+
+    // ==================================================
     // MODIFICATION DU PROFIL
     // ==================================================
 
@@ -362,7 +452,10 @@ export class UsersServiceService {
     ) {
         this.validerId(id);
 
-        if (typeof estActif !== 'boolean') {
+        if (
+            typeof estActif !==
+            'boolean'
+        ) {
             throw new RpcException(
                 'Le paramètre estActif doit être un booléen.',
             );

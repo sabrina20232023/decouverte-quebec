@@ -3,10 +3,17 @@ import {
     ClientsModule,
     Transport,
 } from '@nestjs/microservices';
+import { PassportModule } from '@nestjs/passport';
+
 import { ApiGatewayController } from './api-gateway.controller';
+import { JwtStrategy } from './auth/jwt.strategy';
 
 @Module({
     imports: [
+        PassportModule.register({
+            defaultStrategy: 'jwt',
+        }),
+
         ClientsModule.register([
             {
                 name: 'PLACES_SERVICE',
@@ -73,10 +80,28 @@ import { ApiGatewayController } from './api-gateway.controller';
                     ),
                 },
             },
+            {
+                name: 'AUTH_SERVICE',
+                transport: Transport.TCP,
+                options: {
+                    host:
+                        process.env.AUTH_SERVICE_HOST ??
+                        '127.0.0.1',
+                    port: Number(
+                        process.env.AUTH_SERVICE_PORT ??
+                        4006,
+                    ),
+                },
+            },
         ]),
     ],
+
     controllers: [
         ApiGatewayController,
+    ],
+
+    providers: [
+        JwtStrategy,
     ],
 })
 export class ApiGatewayModule { }

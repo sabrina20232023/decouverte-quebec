@@ -3,12 +3,31 @@ import {
     ClientsModule,
     Transport,
 } from '@nestjs/microservices';
+import { JwtModule } from '@nestjs/jwt';
+import type { StringValue } from 'ms';
 
 import { AuthServiceController } from './auth-service.controller';
 import { AuthServiceService } from './auth-service.service';
 
+import { PrismaModule } from '../../common/prisma/prisma.module';
+
 @Module({
     imports: [
+        PrismaModule,
+
+        JwtModule.register({
+            secret:
+                process.env.JWT_ACCESS_SECRET ??
+                'dev-secret-a-remplacer',
+
+            signOptions: {
+                expiresIn: (
+                    process.env.JWT_ACCESS_EXPIRES_IN ??
+                    '15m'
+                ) as StringValue,
+            },
+        }),
+
         ClientsModule.register([
             {
                 name: 'USERS_SERVICE',
@@ -25,9 +44,11 @@ import { AuthServiceService } from './auth-service.service';
             },
         ]),
     ],
+
     controllers: [
         AuthServiceController,
     ],
+
     providers: [
         AuthServiceService,
     ],
