@@ -1,10 +1,12 @@
 import 'dotenv/config';
+
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
     DocumentBuilder,
     SwaggerModule,
 } from '@nestjs/swagger';
+
 import { ApiGatewayModule } from './api-gateway.module';
 import {
     RpcToHttpExceptionFilter,
@@ -19,7 +21,10 @@ async function bootstrap(): Promise<void> {
         process.env.API_GATEWAY_PORT ?? 3001,
     );
 
-    if (!Number.isInteger(port) || port <= 0) {
+    if (
+        !Number.isInteger(port) ||
+        port <= 0
+    ) {
         throw new Error(
             'La variable API_GATEWAY_PORT doit contenir un port valide.',
         );
@@ -30,40 +35,94 @@ async function bootstrap(): Promise<void> {
         'http://localhost:3000'
     )
         .split(',')
-        .map((url) => url.trim())
+        .map(
+            (url) =>
+                url.trim(),
+        )
         .filter(Boolean);
 
+    // ==================================================
+    // CORS
+    // ==================================================
+
     app.enableCors({
-        origin: frontendUrls,
-        credentials: true,
+        origin:
+            frontendUrls,
+        credentials:
+            true,
     });
+
+    // ==================================================
+    // VALIDATION GLOBALE
+    // ==================================================
 
     app.useGlobalPipes(
         new ValidationPipe({
-            transform: true,
-            whitelist: true,
-            forbidNonWhitelisted: true,
+            transform:
+                true,
+            whitelist:
+                true,
+            forbidNonWhitelisted:
+                true,
             transformOptions: {
-                enableImplicitConversion: true,
+                enableImplicitConversion:
+                    true,
             },
         }),
     );
+
+    // ==================================================
+    // GESTION DES ERREURS RPC
+    // ==================================================
 
     app.useGlobalFilters(
         new RpcToHttpExceptionFilter(),
     );
 
-    const swaggerConfig = new DocumentBuilder()
-        .setTitle('Découverte Québec API')
-        .setDescription(
-            'Documentation de l’API du projet Découverte Québec',
-        )
-        .setVersion('1.0')
-        .addBearerAuth()
-        .addTag('Santé')
-        .addTag('Lieux')
-        .addTag('Régions')
-        .build();
+    // ==================================================
+    // SWAGGER
+    // ==================================================
+
+    const swaggerConfig =
+        new DocumentBuilder()
+            .setTitle(
+                'Découverte Québec API',
+            )
+            .setDescription(
+                'Documentation de l’API du projet Découverte Québec',
+            )
+            .setVersion(
+                '1.0',
+            )
+            .addBearerAuth(
+                {
+                    type:
+                        'http',
+                    scheme:
+                        'bearer',
+                    bearerFormat:
+                        'JWT',
+                    in:
+                        'header',
+                },
+                'access-token',
+            )
+            .addTag(
+                'Santé',
+            )
+            .addTag(
+                'Lieux',
+            )
+            .addTag(
+                'Régions',
+            )
+            .addTag(
+                'Authentification',
+            )
+            .addTag(
+                'Utilisateurs',
+            )
+            .build();
 
     const swaggerDocument =
         SwaggerModule.createDocument(
@@ -77,7 +136,14 @@ async function bootstrap(): Promise<void> {
         swaggerDocument,
     );
 
-    await app.listen(port, '0.0.0.0');
+    // ==================================================
+    // DÉMARRAGE
+    // ==================================================
+
+    await app.listen(
+        port,
+        '0.0.0.0',
+    );
 
     console.log(
         `API Gateway actif sur http://localhost:${port}`,
@@ -88,11 +154,16 @@ async function bootstrap(): Promise<void> {
     );
 }
 
-void bootstrap().catch((error: unknown) => {
-    console.error(
-        'Erreur au démarrage de l’API Gateway :',
-        error,
-    );
+void bootstrap().catch(
+    (
+        error:
+            unknown,
+    ) => {
+        console.error(
+            'Erreur au démarrage de l’API Gateway :',
+            error,
+        );
 
-    process.exit(1);
-});
+        process.exit(1);
+    },
+);

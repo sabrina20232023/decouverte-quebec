@@ -39,6 +39,8 @@ import { PlacesResponseDto } from './dto/places-response.dto';
 import { RegionCountResponseDto } from './dto/region-count-response.dto';
 import { RegionDetailsResponseDto } from './dto/region-details-response.dto';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { Roles } from './auth/roles.decorator';
+import { RolesGuard } from './auth/roles.guard';
 
 interface ServiceHealth {
     service: string;
@@ -89,16 +91,7 @@ interface PlaceDetailResponse {
 }
 
 interface AjouterFavoriBody {
-    userId: number;
     placeId: number;
-}
-
-interface CreerUtilisateurBody {
-    email: string;
-    prenom: string;
-    nom: string;
-    passwordHash: string;
-    displayName?: string;
 }
 
 interface ModifierUtilisateurBody {
@@ -1581,77 +1574,11 @@ export class ApiGatewayController {
     @ApiTags('Utilisateurs')
     @ApiOperation({
         summary:
-            'Créer un utilisateur',
-        description:
-            'Crée un compte utilisateur. passwordHash est temporaire : une fois l’authentification en place, le backend calculera lui-même le hash à partir d’un mot de passe en clair reçu du frontend.',
-    })
-    @ApiBody({
-        schema: {
-            type: 'object',
-            required: [
-                'email',
-                'prenom',
-                'nom',
-                'passwordHash',
-            ],
-            properties: {
-                email: {
-                    type: 'string',
-                    example: 'sabrina@example.com',
-                },
-                prenom: {
-                    type: 'string',
-                    example: 'Sabrina',
-                },
-                nom: {
-                    type: 'string',
-                    example: 'Ouali',
-                },
-                passwordHash: {
-                    type: 'string',
-                    example: 'hash-temporaire',
-                },
-                displayName: {
-                    type: 'string',
-                    example: 'Sabrina O.',
-                },
-            },
-        },
-    })
-    @ApiOkResponse({
-        description:
-            'Utilisateur créé avec succès',
-    })
-    @ApiBadRequestResponse({
-        description:
-            'Un champ obligatoire est manquant ou invalide',
-    })
-    @Post('users')
-    creerUtilisateur(
-        @Body()
-        body: CreerUtilisateurBody,
-    ) {
-        return this.usersClient.send(
-            {
-                cmd: 'users.create',
-            },
-            {
-                email: body?.email,
-                prenom: body?.prenom,
-                nom: body?.nom,
-                passwordHash:
-                    body?.passwordHash,
-                displayName:
-                    body?.displayName,
-            },
-        );
-    }
-
-    @ApiTags('Utilisateurs')
-    @ApiOperation({
-        summary:
             'Récupérer un utilisateur par son adresse courriel',
+        description:
+            'Route réservée aux administrateurs.',
     })
+    @ApiBearerAuth('access-token')
     @ApiQuery({
         name: 'email',
         type: String,
@@ -1667,6 +1594,11 @@ export class ApiGatewayController {
         description:
             'Le paramètre email est absent',
     })
+    @UseGuards(
+        JwtAuthGuard,
+        RolesGuard,
+    )
+    @Roles('ADMIN')
     @Get('users/by-email')
     trouverUtilisateurParEmail(
         @Query('email')
@@ -1694,7 +1626,49 @@ export class ApiGatewayController {
     @ApiTags('Utilisateurs')
     @ApiOperation({
         summary:
+            'Récupérer le profil complet de l’utilisateur connecté',
+        description:
+            'Retourne le profil complet de l’utilisateur authentifié depuis la base de données. L’identifiant utilisateur est récupéré automatiquement depuis le JWT.',
+    })
+    @ApiBearerAuth('access-token')
+    @ApiOkResponse({
+        description:
+            'Profil utilisateur récupéré avec succès',
+    })
+    @UseGuards(JwtAuthGuard)
+    @Get('users/me')
+    getProfilUtilisateurConnecte(
+        @Req()
+        request: {
+            user: {
+                userId: number;
+                email: string;
+                role: string;
+            };
+        },
+    ) {
+        const userId =
+            this.validerIdRequis(
+                request.user.userId,
+                'userId',
+            );
+
+        return this.usersClient.send(
+            {
+                cmd: 'users.findOne',
+            },
+            {
+                id: userId,
+            },
+        );
+    }
+
+    @ApiTags('Utilisateurs')
+    @ApiOperation({
+        summary:
             'Récupérer un utilisateur par son identifiant',
+        description:
+            'Route réservée aux administrateurs.',
     })
     @ApiParam({
         name: 'id',
@@ -1711,6 +1685,12 @@ export class ApiGatewayController {
         description:
             'Identifiant invalide ou inférieur ou égal à zéro',
     })
+    @ApiBearerAuth('access-token')
+    @UseGuards(
+        JwtAuthGuard,
+        RolesGuard,
+    )
+    @Roles('ADMIN')
     @Get('users/:id')
     trouverUtilisateurParId(
         @Param(
@@ -1738,17 +1718,11 @@ export class ApiGatewayController {
     @ApiTags('Utilisateurs')
     @ApiOperation({
         summary:
-            'Modifier le profil d’un utilisateur',
+            'Modifier le profil de l’utilisateur connecté',
         description:
-            'Met à jour les champs fournis du profil (prénom, nom, nom d’affichage, avatar). Les champs absents ne sont pas modifiés.',
+            'Met à jour les informations du profil de l’utilisateur authentifié. L’identifiant utilisateur est récupéré automatiquement depuis le JWT.',
     })
-    @ApiParam({
-        name: 'id',
-        type: Number,
-        example: 1,
-        description:
-            'Identifiant numérique de l’utilisateur',
-    })
+    @ApiBearerAuth('access-token')
     @ApiBody({
         schema: {
             type: 'object',
@@ -1779,31 +1753,35 @@ export class ApiGatewayController {
     })
     @ApiBadRequestResponse({
         description:
-            'Identifiant invalide ou aucune donnée à modifier',
+            'Aucune donnée à modifier ou données invalides',
     })
-    @Patch('users/:id')
+    @UseGuards(JwtAuthGuard)
+    @Patch('users/me')
     modifierUtilisateur(
-        @Param(
-            'id',
-            ParseIntPipe,
-        )
-        id: number,
+        @Req()
+        request: {
+            user: {
+                userId: number;
+                email: string;
+                role: string;
+            };
+        },
 
         @Body()
         body: ModifierUtilisateurBody,
     ) {
-        if (id <= 0) {
-            throw new BadRequestException(
-                'L’identifiant utilisateur doit être supérieur à zéro.',
+        const userId =
+            this.validerIdRequis(
+                request.user.userId,
+                'userId',
             );
-        }
 
         return this.usersClient.send(
             {
                 cmd: 'users.update',
             },
             {
-                id,
+                id: userId,
                 prenom:
                     body.prenom,
                 nom:
@@ -1820,6 +1798,8 @@ export class ApiGatewayController {
     @ApiOperation({
         summary:
             'Activer ou désactiver un utilisateur',
+        description:
+            'Route réservée aux administrateurs.',
     })
     @ApiParam({
         name: 'id',
@@ -1850,6 +1830,12 @@ export class ApiGatewayController {
         description:
             'Identifiant ou statut invalide',
     })
+    @ApiBearerAuth('access-token')
+    @UseGuards(
+        JwtAuthGuard,
+        RolesGuard,
+    )
+    @Roles('ADMIN')
     @Patch('users/:id/status')
     modifierStatutUtilisateur(
         @Param(
@@ -1910,19 +1896,18 @@ export class ApiGatewayController {
     @ApiTags('Favoris')
     @ApiOperation({
         summary:
-            'Ajouter un lieu aux favoris',
+            'Ajouter un lieu aux favoris de l’utilisateur connecté',
         description:
-            'Ajoute un lieu aux favoris d’un utilisateur. Sans effet si le lieu y figure déjà (dejaFavori: true dans la réponse).',
+            'Ajoute un lieu aux favoris de l’utilisateur authentifié. L’identifiant utilisateur est récupéré automatiquement depuis le JWT.',
     })
+    @ApiBearerAuth('access-token')
     @ApiBody({
         schema: {
             type: 'object',
-            required: ['userId', 'placeId'],
+            required: [
+                'placeId',
+            ],
             properties: {
-                userId: {
-                    type: 'number',
-                    example: 1,
-                },
                 placeId: {
                     type: 'number',
                     example: 1,
@@ -1936,16 +1921,26 @@ export class ApiGatewayController {
     })
     @ApiBadRequestResponse({
         description:
-            'userId ou placeId manquant ou invalide',
+            'placeId manquant ou invalide',
     })
+    @UseGuards(JwtAuthGuard)
     @Post('favorites')
     ajouterFavori(
+        @Req()
+        request: {
+            user: {
+                userId: number;
+                email: string;
+                role: string;
+            };
+        },
+
         @Body()
         body: AjouterFavoriBody,
     ) {
         const userId =
             this.validerIdRequis(
-                body?.userId,
+                request.user.userId,
                 'userId',
             );
 
@@ -1969,31 +1964,30 @@ export class ApiGatewayController {
     @ApiTags('Favoris')
     @ApiOperation({
         summary:
-            'Lister les favoris d’un utilisateur',
-    })
-    @ApiQuery({
-        name: 'userId',
-        type: Number,
-        example: 1,
+            'Lister les favoris de l’utilisateur connecté',
         description:
-            'Identifiant numérique de l’utilisateur',
+            'Retourne les favoris de l’utilisateur authentifié. L’identifiant utilisateur est récupéré automatiquement depuis le JWT.',
     })
+    @ApiBearerAuth('access-token')
     @ApiOkResponse({
         description:
             'Liste des favoris récupérée avec succès',
     })
-    @ApiBadRequestResponse({
-        description:
-            'userId manquant ou invalide',
-    })
+    @UseGuards(JwtAuthGuard)
     @Get('favorites')
     listerFavoris(
-        @Query('userId')
-        userId?: string,
+        @Req()
+        request: {
+            user: {
+                userId: number;
+                email: string;
+                role: string;
+            };
+        },
     ) {
-        const userIdValide =
-            this.validerIdRequisChaine(
-                userId,
+        const userId =
+            this.validerIdRequis(
+                request.user.userId,
                 'userId',
             );
 
@@ -2002,7 +1996,7 @@ export class ApiGatewayController {
                 cmd: 'favorites.list',
             },
             {
-                userId: userIdValide,
+                userId,
             },
         );
     }
@@ -2010,15 +2004,11 @@ export class ApiGatewayController {
     @ApiTags('Favoris')
     @ApiOperation({
         summary:
-            'Vérifier si un lieu est dans les favoris d’un utilisateur',
-    })
-    @ApiQuery({
-        name: 'userId',
-        type: Number,
-        example: 1,
+            'Vérifier si un lieu est dans les favoris de l’utilisateur connecté',
         description:
-            'Identifiant numérique de l’utilisateur',
+            'Vérifie si un lieu appartient aux favoris de l’utilisateur authentifié. L’identifiant utilisateur est récupéré automatiquement depuis le JWT.',
     })
+    @ApiBearerAuth('access-token')
     @ApiQuery({
         name: 'placeId',
         type: Number,
@@ -2032,19 +2022,26 @@ export class ApiGatewayController {
     })
     @ApiBadRequestResponse({
         description:
-            'userId ou placeId manquant ou invalide',
+            'placeId manquant ou invalide',
     })
+    @UseGuards(JwtAuthGuard)
     @Get('favorites/exists')
     estFavori(
-        @Query('userId')
-        userId?: string,
+        @Req()
+        request: {
+            user: {
+                userId: number;
+                email: string;
+                role: string;
+            };
+        },
 
         @Query('placeId')
         placeId?: string,
     ) {
-        const userIdValide =
-            this.validerIdRequisChaine(
-                userId,
+        const userId =
+            this.validerIdRequis(
+                request.user.userId,
                 'userId',
             );
 
@@ -2059,8 +2056,9 @@ export class ApiGatewayController {
                 cmd: 'favorites.exists',
             },
             {
-                userId: userIdValide,
-                placeId: placeIdValide,
+                userId,
+                placeId:
+                    placeIdValide,
             },
         );
     }
@@ -2068,8 +2066,11 @@ export class ApiGatewayController {
     @ApiTags('Favoris')
     @ApiOperation({
         summary:
-            'Retirer un lieu des favoris',
+            'Retirer un lieu des favoris de l’utilisateur connecté',
+        description:
+            'Retire un lieu des favoris de l’utilisateur authentifié. L’identifiant utilisateur est récupéré automatiquement depuis le JWT.',
     })
+    @ApiBearerAuth('access-token')
     @ApiParam({
         name: 'placeId',
         type: Number,
@@ -2077,31 +2078,31 @@ export class ApiGatewayController {
         description:
             'Identifiant numérique du lieu à retirer des favoris',
     })
-    @ApiQuery({
-        name: 'userId',
-        type: Number,
-        example: 1,
-        description:
-            'Identifiant numérique de l’utilisateur',
-    })
     @ApiOkResponse({
         description:
             'Favori supprimé (ou déjà absent) avec succès',
     })
     @ApiBadRequestResponse({
         description:
-            'userId ou placeId manquant ou invalide',
+            'placeId invalide',
     })
+    @UseGuards(JwtAuthGuard)
     @Delete('favorites/:placeId')
     supprimerFavori(
+        @Req()
+        request: {
+            user: {
+                userId: number;
+                email: string;
+                role: string;
+            };
+        },
+
         @Param(
             'placeId',
             ParseIntPipe,
         )
         placeId: number,
-
-        @Query('userId')
-        userId?: string,
     ) {
         if (placeId <= 0) {
             throw new BadRequestException(
@@ -2109,9 +2110,9 @@ export class ApiGatewayController {
             );
         }
 
-        const userIdValide =
-            this.validerIdRequisChaine(
-                userId,
+        const userId =
+            this.validerIdRequis(
+                request.user.userId,
                 'userId',
             );
 
@@ -2120,7 +2121,7 @@ export class ApiGatewayController {
                 cmd: 'favorites.remove',
             },
             {
-                userId: userIdValide,
+                userId,
                 placeId,
             },
         );

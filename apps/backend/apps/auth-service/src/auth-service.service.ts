@@ -331,10 +331,7 @@ export class AuthServiceService {
 
         const utilisateur =
             await firstValueFrom(
-                this.usersClient.send<
-                    UtilisateurAuthentification |
-                    null
-                >(
+                this.usersClient.send<UtilisateurAuthentification | null>(
                     {
                         cmd:
                             'users.findForAuth',
@@ -761,10 +758,7 @@ export class AuthServiceService {
 
         const utilisateur =
             await firstValueFrom(
-                this.usersClient.send<
-                    UtilisateurAuthentification |
-                    null
-                >(
+                this.usersClient.send<UtilisateurAuthentification | null>(
                     {
                         cmd:
                             'users.findForAuth',
