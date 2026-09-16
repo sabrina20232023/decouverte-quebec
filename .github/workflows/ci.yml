@@ -40,9 +40,6 @@ jobs:
       - name: Build Auth Service
         run: npx nest build auth-service
 
-      - name: Build Backend
-        run: npx nest build backend
-
       - name: Build Favorites Service
         run: npx nest build favorites-service
 
