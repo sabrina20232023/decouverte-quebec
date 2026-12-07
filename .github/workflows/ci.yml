@@ -1,4 +1,4 @@
-name: CI - Découverte Québec
+name: CI - Decouverte Quebec
 
 on:
   push:
@@ -8,9 +8,16 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-backend:
-    name: Build Backend
+  backend:
+    name: Backend (build et tests)
     runs-on: ubuntu-latest
 
     defaults:
@@ -18,7 +25,7 @@ jobs:
         working-directory: apps/backend
 
     steps:
-      - name: Récupérer le dépôt
+      - name: Recuperer le depot
         uses: actions/checkout@v4
 
       - name: Configurer Node.js
@@ -28,10 +35,10 @@ jobs:
           cache: npm
           cache-dependency-path: apps/backend/package-lock.json
 
-      - name: Installer les dépendances
+      - name: Installer les dependances
         run: npm ci
 
-      - name: Générer le client Prisma
+      - name: Generer le client Prisma
         run: npx prisma generate
 
       - name: Build API Gateway
@@ -54,3 +61,42 @@ jobs:
 
       - name: Build Weather Service
         run: npx nest build weather-service
+
+      - name: Tests unitaires
+        run: npm test -- --ci --passWithNoTests
+
+  web:
+    name: Web (types, lint et build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: apps/web
+
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:3001/api
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Configurer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Installer les dependances
+        run: npm ci
+
+      - name: Verifier les types TypeScript
+        run: npx tsc --noEmit
+
+      - name: Lint (avertissement seulement)
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Build Next.js
+        run: npm run build
