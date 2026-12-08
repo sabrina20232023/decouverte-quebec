@@ -12,6 +12,8 @@ interface ProvinceResume {
     nombreLieux: number;
 }
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
     const [placesResponse, regions] = await Promise.all([
         getPlaces({
