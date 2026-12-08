@@ -1,5 +1,6 @@
 import { GeoapifyService } from './geoapify/geoapify.service';
 import { ImageService } from './images/image.service';
+import { PlaceImagesService } from './images/place-images.service';
 import { ImportService } from './import/import.service';
 import { PlacesServiceController } from './places-service.controller';
 import { PlacesServiceService } from './places-service.service';
@@ -27,12 +28,15 @@ describe('PlacesServiceController', () => {
         rechercherImagePourLieu: jest.fn(),
     };
 
+    const placeImagesServiceMock = {};
+
     beforeEach(() => {
         controller = new PlacesServiceController(
             placesServiceMock as unknown as PlacesServiceService,
             geoapifyServiceMock as unknown as GeoapifyService,
             importServiceMock as unknown as ImportService,
             imageServiceMock as unknown as ImageService,
+            placeImagesServiceMock as unknown as PlaceImagesService,
         );
 
         jest.clearAllMocks();
@@ -187,6 +191,7 @@ describe('PlacesServiceController', () => {
                 longitude: -71.208,
                 rayon: 10_000,
                 limite: 20,
+                offset: 0,
                 categories: undefined,
                 langue: 'fr',
                 seulementCanada: true,

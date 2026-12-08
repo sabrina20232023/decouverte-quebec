@@ -37,6 +37,14 @@ enum Theme {
   SYSTEM
 }
 
+enum ImageStatut {
+  NON_EVALUEE
+  A_VERIFIER
+  AUTO
+  VERIFIEE
+  REJETEE
+}
+
 // ======================================================
 // G�OGRAPHIE
 // ======================================================
@@ -164,6 +172,10 @@ model Place {
   sourceExterneId String?
   sourceExterne   String?
 
+  wikidataId             String?
+  imageDerniereTentative DateTime?
+  imageNombreTentatives  Int       @default(0)
+
   regionId Int
   region   Region @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
@@ -181,6 +193,7 @@ model Place {
   updatedAt DateTime @updatedAt
 
   @@unique([sourceExterne, sourceExterneId])
+  @@index([wikidataId])
   @@index([nom])
   @@index([ville])
   @@index([regionId])
@@ -205,6 +218,9 @@ model PlaceImage {
 
   source    String?
   sourceUrl String?
+  auteur    String?
+  licence   String?
+  statut    ImageStatut @default(NON_EVALUEE)
 
   placeId Int
   place   Place @relation(fields: [placeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
@@ -215,6 +231,7 @@ model PlaceImage {
   @@index([placeId])
   @@index([placeId, ordre])
   @@index([placeId, estImagePrincipale])
+  @@index([placeId, statut])
   @@map("place_images")
 }
 

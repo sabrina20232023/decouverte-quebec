@@ -53,6 +53,9 @@ export type PlaceImageMinAggregateOutputType = {
   hauteur: number | null
   source: string | null
   sourceUrl: string | null
+  auteur: string | null
+  licence: string | null
+  statut: $Enums.ImageStatut | null
   placeId: number | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -69,6 +72,9 @@ export type PlaceImageMaxAggregateOutputType = {
   hauteur: number | null
   source: string | null
   sourceUrl: string | null
+  auteur: string | null
+  licence: string | null
+  statut: $Enums.ImageStatut | null
   placeId: number | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -85,6 +91,9 @@ export type PlaceImageCountAggregateOutputType = {
   hauteur: number
   source: number
   sourceUrl: number
+  auteur: number
+  licence: number
+  statut: number
   placeId: number
   createdAt: number
   updatedAt: number
@@ -119,6 +128,9 @@ export type PlaceImageMinAggregateInputType = {
   hauteur?: true
   source?: true
   sourceUrl?: true
+  auteur?: true
+  licence?: true
+  statut?: true
   placeId?: true
   createdAt?: true
   updatedAt?: true
@@ -135,6 +147,9 @@ export type PlaceImageMaxAggregateInputType = {
   hauteur?: true
   source?: true
   sourceUrl?: true
+  auteur?: true
+  licence?: true
+  statut?: true
   placeId?: true
   createdAt?: true
   updatedAt?: true
@@ -151,6 +166,9 @@ export type PlaceImageCountAggregateInputType = {
   hauteur?: true
   source?: true
   sourceUrl?: true
+  auteur?: true
+  licence?: true
+  statut?: true
   placeId?: true
   createdAt?: true
   updatedAt?: true
@@ -254,6 +272,9 @@ export type PlaceImageGroupByOutputType = {
   hauteur: number | null
   source: string | null
   sourceUrl: string | null
+  auteur: string | null
+  licence: string | null
+  statut: $Enums.ImageStatut
   placeId: number
   createdAt: Date
   updatedAt: Date
@@ -293,6 +314,9 @@ export type PlaceImageWhereInput = {
   hauteur?: Prisma.IntNullableFilter<"PlaceImage"> | number | null
   source?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
   sourceUrl?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
+  auteur?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
+  licence?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
+  statut?: Prisma.EnumImageStatutFilter<"PlaceImage"> | $Enums.ImageStatut
   placeId?: Prisma.IntFilter<"PlaceImage"> | number
   createdAt?: Prisma.DateTimeFilter<"PlaceImage"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"PlaceImage"> | Date | string
@@ -310,6 +334,9 @@ export type PlaceImageOrderByWithRelationInput = {
   hauteur?: Prisma.SortOrderInput | Prisma.SortOrder
   source?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceUrl?: Prisma.SortOrderInput | Prisma.SortOrder
+  auteur?: Prisma.SortOrderInput | Prisma.SortOrder
+  licence?: Prisma.SortOrderInput | Prisma.SortOrder
+  statut?: Prisma.SortOrder
   placeId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -330,6 +357,9 @@ export type PlaceImageWhereUniqueInput = Prisma.AtLeast<{
   hauteur?: Prisma.IntNullableFilter<"PlaceImage"> | number | null
   source?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
   sourceUrl?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
+  auteur?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
+  licence?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
+  statut?: Prisma.EnumImageStatutFilter<"PlaceImage"> | $Enums.ImageStatut
   placeId?: Prisma.IntFilter<"PlaceImage"> | number
   createdAt?: Prisma.DateTimeFilter<"PlaceImage"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"PlaceImage"> | Date | string
@@ -347,6 +377,9 @@ export type PlaceImageOrderByWithAggregationInput = {
   hauteur?: Prisma.SortOrderInput | Prisma.SortOrder
   source?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceUrl?: Prisma.SortOrderInput | Prisma.SortOrder
+  auteur?: Prisma.SortOrderInput | Prisma.SortOrder
+  licence?: Prisma.SortOrderInput | Prisma.SortOrder
+  statut?: Prisma.SortOrder
   placeId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -371,6 +404,9 @@ export type PlaceImageScalarWhereWithAggregatesInput = {
   hauteur?: Prisma.IntNullableWithAggregatesFilter<"PlaceImage"> | number | null
   source?: Prisma.StringNullableWithAggregatesFilter<"PlaceImage"> | string | null
   sourceUrl?: Prisma.StringNullableWithAggregatesFilter<"PlaceImage"> | string | null
+  auteur?: Prisma.StringNullableWithAggregatesFilter<"PlaceImage"> | string | null
+  licence?: Prisma.StringNullableWithAggregatesFilter<"PlaceImage"> | string | null
+  statut?: Prisma.EnumImageStatutWithAggregatesFilter<"PlaceImage"> | $Enums.ImageStatut
   placeId?: Prisma.IntWithAggregatesFilter<"PlaceImage"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"PlaceImage"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"PlaceImage"> | Date | string
@@ -386,6 +422,9 @@ export type PlaceImageCreateInput = {
   hauteur?: number | null
   source?: string | null
   sourceUrl?: string | null
+  auteur?: string | null
+  licence?: string | null
+  statut?: $Enums.ImageStatut
   createdAt?: Date | string
   updatedAt?: Date | string
   place: Prisma.PlaceCreateNestedOneWithoutImagesInput
@@ -402,6 +441,9 @@ export type PlaceImageUncheckedCreateInput = {
   hauteur?: number | null
   source?: string | null
   sourceUrl?: string | null
+  auteur?: string | null
+  licence?: string | null
+  statut?: $Enums.ImageStatut
   placeId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -417,6 +459,9 @@ export type PlaceImageUpdateInput = {
   hauteur?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  auteur?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  licence?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  statut?: Prisma.EnumImageStatutFieldUpdateOperationsInput | $Enums.ImageStatut
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   place?: Prisma.PlaceUpdateOneRequiredWithoutImagesNestedInput
@@ -433,6 +478,9 @@ export type PlaceImageUncheckedUpdateInput = {
   hauteur?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  auteur?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  licence?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  statut?: Prisma.EnumImageStatutFieldUpdateOperationsInput | $Enums.ImageStatut
   placeId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -449,6 +497,9 @@ export type PlaceImageCreateManyInput = {
   hauteur?: number | null
   source?: string | null
   sourceUrl?: string | null
+  auteur?: string | null
+  licence?: string | null
+  statut?: $Enums.ImageStatut
   placeId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -464,6 +515,9 @@ export type PlaceImageUpdateManyMutationInput = {
   hauteur?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  auteur?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  licence?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  statut?: Prisma.EnumImageStatutFieldUpdateOperationsInput | $Enums.ImageStatut
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -479,6 +533,9 @@ export type PlaceImageUncheckedUpdateManyInput = {
   hauteur?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  auteur?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  licence?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  statut?: Prisma.EnumImageStatutFieldUpdateOperationsInput | $Enums.ImageStatut
   placeId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -505,6 +562,9 @@ export type PlaceImageCountOrderByAggregateInput = {
   hauteur?: Prisma.SortOrder
   source?: Prisma.SortOrder
   sourceUrl?: Prisma.SortOrder
+  auteur?: Prisma.SortOrder
+  licence?: Prisma.SortOrder
+  statut?: Prisma.SortOrder
   placeId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -529,6 +589,9 @@ export type PlaceImageMaxOrderByAggregateInput = {
   hauteur?: Prisma.SortOrder
   source?: Prisma.SortOrder
   sourceUrl?: Prisma.SortOrder
+  auteur?: Prisma.SortOrder
+  licence?: Prisma.SortOrder
+  statut?: Prisma.SortOrder
   placeId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -545,6 +608,9 @@ export type PlaceImageMinOrderByAggregateInput = {
   hauteur?: Prisma.SortOrder
   source?: Prisma.SortOrder
   sourceUrl?: Prisma.SortOrder
+  auteur?: Prisma.SortOrder
+  licence?: Prisma.SortOrder
+  statut?: Prisma.SortOrder
   placeId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -608,6 +674,10 @@ export type NullableIntFieldUpdateOperationsInput = {
   divide?: number
 }
 
+export type EnumImageStatutFieldUpdateOperationsInput = {
+  set?: $Enums.ImageStatut
+}
+
 export type PlaceImageCreateWithoutPlaceInput = {
   url: string
   titre?: string | null
@@ -618,6 +688,9 @@ export type PlaceImageCreateWithoutPlaceInput = {
   hauteur?: number | null
   source?: string | null
   sourceUrl?: string | null
+  auteur?: string | null
+  licence?: string | null
+  statut?: $Enums.ImageStatut
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -633,6 +706,9 @@ export type PlaceImageUncheckedCreateWithoutPlaceInput = {
   hauteur?: number | null
   source?: string | null
   sourceUrl?: string | null
+  auteur?: string | null
+  licence?: string | null
+  statut?: $Enums.ImageStatut
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -677,6 +753,9 @@ export type PlaceImageScalarWhereInput = {
   hauteur?: Prisma.IntNullableFilter<"PlaceImage"> | number | null
   source?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
   sourceUrl?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
+  auteur?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
+  licence?: Prisma.StringNullableFilter<"PlaceImage"> | string | null
+  statut?: Prisma.EnumImageStatutFilter<"PlaceImage"> | $Enums.ImageStatut
   placeId?: Prisma.IntFilter<"PlaceImage"> | number
   createdAt?: Prisma.DateTimeFilter<"PlaceImage"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"PlaceImage"> | Date | string
@@ -693,6 +772,9 @@ export type PlaceImageCreateManyPlaceInput = {
   hauteur?: number | null
   source?: string | null
   sourceUrl?: string | null
+  auteur?: string | null
+  licence?: string | null
+  statut?: $Enums.ImageStatut
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -707,6 +789,9 @@ export type PlaceImageUpdateWithoutPlaceInput = {
   hauteur?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  auteur?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  licence?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  statut?: Prisma.EnumImageStatutFieldUpdateOperationsInput | $Enums.ImageStatut
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -722,6 +807,9 @@ export type PlaceImageUncheckedUpdateWithoutPlaceInput = {
   hauteur?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  auteur?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  licence?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  statut?: Prisma.EnumImageStatutFieldUpdateOperationsInput | $Enums.ImageStatut
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -737,6 +825,9 @@ export type PlaceImageUncheckedUpdateManyWithoutPlaceInput = {
   hauteur?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  auteur?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  licence?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  statut?: Prisma.EnumImageStatutFieldUpdateOperationsInput | $Enums.ImageStatut
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -754,6 +845,9 @@ export type PlaceImageSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   hauteur?: boolean
   source?: boolean
   sourceUrl?: boolean
+  auteur?: boolean
+  licence?: boolean
+  statut?: boolean
   placeId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -771,6 +865,9 @@ export type PlaceImageSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
   hauteur?: boolean
   source?: boolean
   sourceUrl?: boolean
+  auteur?: boolean
+  licence?: boolean
+  statut?: boolean
   placeId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -788,6 +885,9 @@ export type PlaceImageSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
   hauteur?: boolean
   source?: boolean
   sourceUrl?: boolean
+  auteur?: boolean
+  licence?: boolean
+  statut?: boolean
   placeId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -805,12 +905,15 @@ export type PlaceImageSelectScalar = {
   hauteur?: boolean
   source?: boolean
   sourceUrl?: boolean
+  auteur?: boolean
+  licence?: boolean
+  statut?: boolean
   placeId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type PlaceImageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "url" | "titre" | "altText" | "ordre" | "estImagePrincipale" | "largeur" | "hauteur" | "source" | "sourceUrl" | "placeId" | "createdAt" | "updatedAt", ExtArgs["result"]["placeImage"]>
+export type PlaceImageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "url" | "titre" | "altText" | "ordre" | "estImagePrincipale" | "largeur" | "hauteur" | "source" | "sourceUrl" | "auteur" | "licence" | "statut" | "placeId" | "createdAt" | "updatedAt", ExtArgs["result"]["placeImage"]>
 export type PlaceImageInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   place?: boolean | Prisma.PlaceDefaultArgs<ExtArgs>
 }
@@ -837,6 +940,9 @@ export type $PlaceImagePayload<ExtArgs extends runtime.Types.Extensions.Internal
     hauteur: number | null
     source: string | null
     sourceUrl: string | null
+    auteur: string | null
+    licence: string | null
+    statut: $Enums.ImageStatut
     placeId: number
     createdAt: Date
     updatedAt: Date
@@ -1274,6 +1380,9 @@ export interface PlaceImageFieldRefs {
   readonly hauteur: Prisma.FieldRef<"PlaceImage", 'Int'>
   readonly source: Prisma.FieldRef<"PlaceImage", 'String'>
   readonly sourceUrl: Prisma.FieldRef<"PlaceImage", 'String'>
+  readonly auteur: Prisma.FieldRef<"PlaceImage", 'String'>
+  readonly licence: Prisma.FieldRef<"PlaceImage", 'String'>
+  readonly statut: Prisma.FieldRef<"PlaceImage", 'ImageStatut'>
   readonly placeId: Prisma.FieldRef<"PlaceImage", 'Int'>
   readonly createdAt: Prisma.FieldRef<"PlaceImage", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"PlaceImage", 'DateTime'>

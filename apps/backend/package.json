@@ -88,6 +88,8 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "moduleNameMapper": {
+      "^@nestjs/passport$": "<rootDir>/apps/test-mocks/nestjs-passport.ts",
+      "^@nestjs/jwt$": "<rootDir>/apps/test-mocks/nestjs-jwt.ts",
       "^(\\.{1,2}/.*)\\.js$": "$1"
     },
     "roots": [

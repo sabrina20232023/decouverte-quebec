@@ -1,6 +1,7 @@
 import {
     BadRequestException,
     Body,
+    ConflictException,
     Controller,
     Delete,
     Get,
@@ -118,6 +119,51 @@ interface ConnexionBody {
     password: string;
 }
 
+const STATUTS_IMAGE_ADMIN = [
+    'NON_EVALUEE',
+    'A_VERIFIER',
+    'AUTO',
+    'VERIFIEE',
+    'REJETEE',
+] as const;
+
+type StatutImageAdmin = (typeof STATUTS_IMAGE_ADMIN)[number];
+
+interface ValiderImageBody {
+    principale?: boolean;
+    licence?: string;
+    auteur?: string;
+}
+
+interface AjouterImageBody {
+    placeId: number;
+    sourceUrl: string;
+    auteur: string;
+    licence: string;
+    /** Facultatif : déduite de sourceUrl (largeur 1200 px) si absente. */
+    url?: string;
+    titre?: string;
+    altText?: string;
+}
+
+interface AjouterImagePayload {
+    placeId: number;
+    url: string;
+    sourceUrl: string;
+    auteur: string;
+    licence: string;
+    titre?: string;
+    altText?: string;
+}
+
+type ReponseAdminImage =
+    | { ok: true; image: unknown }
+    | {
+        ok: false;
+        code: 'INTROUVABLE' | 'LICENCE_REQUISE' | 'DOUBLON';
+        message: string;
+    };
+
 interface RafraichissementBody {
     refreshToken: string;
 }
@@ -192,14 +238,109 @@ export class ApiGatewayController {
     @ApiOperation({
         summary:
             'Tester la connexion avec Geoapify',
+        description:
+            'Appelle Geoapify avec des paramètres optionnels (position, rayon en mètres, limite, décalage). Sans paramètre, le Places Service utilise ses valeurs par défaut.',
     })
+    @ApiQuery({
+        name: 'latitude',
+        required: false,
+        type: Number,
+        example: 46.8139,
+        description: 'Latitude (-90 à 90)',
+    })
+    @ApiQuery({
+        name: 'longitude',
+        required: false,
+        type: Number,
+        example: -71.208,
+        description: 'Longitude (-180 à 180)',
+    })
+    @ApiQuery({
+        name: 'rayon',
+        required: false,
+        type: Number,
+        example: 60000,
+        description: 'Rayon de recherche en mètres (1 à 100000)',
+    })
+    @ApiQuery({
+        name: 'limite',
+        required: false,
+        type: Number,
+        example: 20,
+        description: 'Nombre maximal de résultats (1 à 500)',
+    })
+    @ApiQuery({
+        name: 'offset',
+        required: false,
+        type: Number,
+        example: 0,
+        description:
+            'Nombre de résultats à ignorer, pour tester la pagination Geoapify (0 à 10000)',
+    })
+    @ApiOkResponse({
+        description: 'Résultat du test Geoapify',
+    })
+    @ApiBadRequestResponse({
+        description: 'Un des paramètres est invalide',
+    })
+    @ApiBearerAuth('access-token')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
     @Get('places/geoapify/test')
-    testerGeoapify() {
+    testerGeoapify(
+        @Query('latitude')
+        latitude?: string,
+
+        @Query('longitude')
+        longitude?: string,
+
+        @Query('rayon')
+        rayon?: string,
+
+        @Query('limite')
+        limite?: string,
+
+        @Query('offset')
+        offset?: string,
+    ) {
         return this.placesClient.send(
             {
                 cmd: 'places.geoapify.test',
             },
-            {},
+            {
+                latitude: this.validerNombreOptionnel(
+                    latitude,
+                    'latitude',
+                    -90,
+                    90,
+                ),
+                longitude: this.validerNombreOptionnel(
+                    longitude,
+                    'longitude',
+                    -180,
+                    180,
+                ),
+                rayon: this.validerNombreOptionnel(
+                    rayon,
+                    'rayon',
+                    1,
+                    100000,
+                ),
+                limite: this.validerNombreOptionnel(
+                    limite,
+                    'limite',
+                    1,
+                    500,
+                    true,
+                ),
+                offset: this.validerNombreOptionnel(
+                    offset,
+                    'offset',
+                    0,
+                    10000,
+                    true,
+                ),
+            },
         );
     }
 
@@ -208,6 +349,9 @@ export class ApiGatewayController {
         summary:
             'Rechercher des lieux au Québec via Geoapify',
     })
+    @ApiBearerAuth('access-token')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
     @Get('places/geoapify/quebec')
     geoapifyQuebec() {
         return this.placesClient.send(
@@ -234,6 +378,9 @@ export class ApiGatewayController {
         description:
             'Le nom du lieu est absent',
     })
+    @ApiBearerAuth('access-token')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
     @Get('places/images/test')
     testerImageWikimedia(
         @Query('nom')
@@ -270,6 +417,497 @@ export class ApiGatewayController {
                     undefined,
             },
         );
+    }
+
+    @ApiTags('Images')
+    @ApiOperation({
+        summary:
+            'Enrichir les lieux sans image avec Wikimedia Commons',
+        description:
+            'Recherche et enregistre automatiquement une image Wikimedia pour les lieux actifs ne possédant pas encore de miniature.',
+    })
+    @ApiQuery({
+        name: 'limite',
+        required: false,
+        type: Number,
+        example: 5,
+        description:
+            'Nombre maximal de lieux sans image à traiter.',
+    })
+    @ApiQuery({
+        name: 'offset',
+        required: false,
+        type: Number,
+        example: 0,
+        description:
+            'Nombre de lieux sans image à ignorer avant de commencer le traitement.',
+    })
+    @ApiOkResponse({
+        description:
+            'Enrichissement des images terminé',
+    })
+    @ApiBadRequestResponse({
+        description:
+            'La limite doit être un entier positif et l’offset un entier positif ou nul.',
+    })
+    @ApiBearerAuth('access-token')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
+    @Post('places/images/enrich')
+    enrichirImagesWikimedia(
+        @Query('limite')
+        limite?: string,
+
+        @Query('offset')
+        offset?: string,
+    ) {
+        let limiteValide: number | undefined;
+        let offsetValide: number | undefined;
+
+        if (limite !== undefined) {
+            const valeur = Number(limite);
+
+            if (
+                !Number.isInteger(valeur) ||
+                valeur <= 0
+            ) {
+                throw new BadRequestException(
+                    'Le paramètre limite doit être un entier positif.',
+                );
+            }
+
+            limiteValide = valeur;
+        }
+
+        if (offset !== undefined) {
+            const valeur = Number(offset);
+
+            if (
+                !Number.isInteger(valeur) ||
+                valeur < 0
+            ) {
+                throw new BadRequestException(
+                    'Le paramètre offset doit être un entier positif ou nul.',
+                );
+            }
+
+            offsetValide = valeur;
+        }
+
+        return this.placesClient.send(
+            {
+                cmd: 'places.images.enrich',
+            },
+            {
+                limite: limiteValide,
+                offset: offsetValide,
+            },
+        );
+    }
+
+    @ApiTags('Images (administration)')
+    @ApiOperation({
+        summary:
+            'Ajouter manuellement une image Wikimedia Commons à un lieu',
+        description:
+            'Réservé aux administrateurs. L’image est enregistrée en A_VERIFIER : elle n’est pas publique avant d’avoir été approuvée avec /valider. sourceUrl est la page « File: » de Commons. Si url est absente, elle est déduite de sourceUrl (Special:FilePath, largeur 1200 px). Aucune image existante n’est modifiée.',
+    })
+    @ApiBearerAuth('access-token')
+    @ApiBody({
+        schema: {
+            type: 'object',
+            required: ['placeId', 'sourceUrl', 'auteur', 'licence'],
+            properties: {
+                placeId: { type: 'integer', example: 1 },
+                sourceUrl: {
+                    type: 'string',
+                    example:
+                        'https://commons.wikimedia.org/wiki/File:Chute_Montmorency6.JPG',
+                },
+                auteur: { type: 'string', example: 'Nom de l’auteur' },
+                licence: { type: 'string', example: 'CC BY-SA 4.0' },
+                url: {
+                    type: 'string',
+                    example:
+                        'https://commons.wikimedia.org/wiki/Special:FilePath/Chute_Montmorency6.JPG?width=1200',
+                },
+                titre: { type: 'string' },
+                altText: { type: 'string' },
+            },
+        },
+    })
+    @ApiOkResponse({ description: 'Image enregistrée en A_VERIFIER' })
+    @ApiBadRequestResponse({
+        description: 'Données ou adresses Wikimedia Commons invalides',
+    })
+    @ApiNotFoundResponse({ description: 'Lieu introuvable' })
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
+    @Post('admin/images')
+    async ajouterImageAdmin(
+        @Body()
+        body: AjouterImageBody,
+    ) {
+        const donnees = this.validerImageManuelle(body);
+
+        const reponse = await firstValueFrom(
+            this.placesClient.send<ReponseAdminImage>(
+                { cmd: 'places.images.admin.create' },
+                donnees,
+            ),
+        );
+
+        return this.resultatAdminImage(reponse);
+    }
+
+    private validerImageManuelle(
+        body: AjouterImageBody,
+    ): AjouterImagePayload {
+        const corps: Partial<AjouterImageBody> = body ?? {};
+
+        if (
+            typeof corps.placeId !== 'number' ||
+            !Number.isSafeInteger(corps.placeId) ||
+            corps.placeId <= 0
+        ) {
+            throw new BadRequestException(
+                'placeId doit être un entier positif.',
+            );
+        }
+
+        const auteur = this.texteImage(corps.auteur, 'auteur', 300, true);
+        const licence = this.texteImage(corps.licence, 'licence', 300, true);
+        const titre = this.texteImage(corps.titre, 'titre', 300, false);
+        const altText = this.texteImage(corps.altText, 'altText', 500, false);
+
+        const sourceUrl = this.urlCommons(corps.sourceUrl, 'sourceUrl');
+
+        if (
+            sourceUrl.hostname !== 'commons.wikimedia.org' ||
+            !sourceUrl.pathname.startsWith('/wiki/File:') ||
+            sourceUrl.pathname.length <= '/wiki/File:'.length
+        ) {
+            throw new BadRequestException(
+                'sourceUrl doit être la page du fichier sur Wikimedia Commons ' +
+                '(https://commons.wikimedia.org/wiki/File:...).',
+            );
+        }
+
+        let url: URL;
+
+        if (corps.url === undefined || corps.url === null || corps.url === '') {
+            const nomFichier = sourceUrl.pathname.slice('/wiki/File:'.length);
+            url = new URL(
+                `https://commons.wikimedia.org/wiki/Special:FilePath/${nomFichier}?width=1200`,
+            );
+        } else {
+            url = this.urlCommons(corps.url, 'url');
+
+            const adresseCommons =
+                url.hostname === 'commons.wikimedia.org' &&
+                url.pathname.startsWith('/wiki/Special:FilePath/') &&
+                url.pathname.length > '/wiki/Special:FilePath/'.length;
+            const adresseUpload =
+                url.hostname === 'upload.wikimedia.org' &&
+                url.pathname.startsWith('/wikipedia/commons/');
+
+            if (!adresseCommons && !adresseUpload) {
+                throw new BadRequestException(
+                    'url doit être une adresse d’image Wikimedia Commons ' +
+                    '(Special:FilePath ou upload.wikimedia.org), pas la page du fichier.',
+                );
+            }
+        }
+
+        return {
+            placeId: corps.placeId,
+            url: url.toString(),
+            sourceUrl: sourceUrl.toString(),
+            auteur: auteur as string,
+            licence: licence as string,
+            ...(titre ? { titre } : {}),
+            ...(altText ? { altText } : {}),
+        };
+    }
+
+    private texteImage(
+        valeur: unknown,
+        nom: string,
+        max: number,
+        obligatoire: boolean,
+    ): string | undefined {
+        if (valeur === undefined || valeur === null) {
+            if (obligatoire) {
+                throw new BadRequestException(`${nom} est obligatoire.`);
+            }
+
+            return undefined;
+        }
+
+        if (typeof valeur !== 'string') {
+            throw new BadRequestException(`${nom} doit être un texte.`);
+        }
+
+        const texte = valeur.trim();
+
+        if (!texte) {
+            if (obligatoire) {
+                throw new BadRequestException(`${nom} est obligatoire.`);
+            }
+
+            return undefined;
+        }
+
+        if (texte.length > max) {
+            throw new BadRequestException(
+                `${nom} doit contenir ${max} caractères au plus.`,
+            );
+        }
+
+        return texte;
+    }
+
+    private urlCommons(valeur: unknown, nom: string): URL {
+        if (typeof valeur !== 'string' || !valeur.trim()) {
+            throw new BadRequestException(`${nom} est obligatoire.`);
+        }
+
+        if (valeur.length > 1000) {
+            throw new BadRequestException(
+                `${nom} doit contenir 1000 caractères au plus.`,
+            );
+        }
+
+        let adresse: URL;
+
+        try {
+            adresse = new URL(valeur.trim());
+        } catch {
+            throw new BadRequestException(`${nom} n’est pas une adresse valide.`);
+        }
+
+        if (
+            adresse.protocol !== 'https:' ||
+            adresse.username ||
+            adresse.password ||
+            adresse.port
+        ) {
+            throw new BadRequestException(
+                `${nom} doit être une adresse https Wikimedia Commons.`,
+            );
+        }
+
+        return adresse;
+    }
+
+    @ApiTags('Images (administration)')
+    @ApiOperation({
+        summary:
+            'Lister les images à examiner',
+        description:
+            'Réservé aux administrateurs. Liste les images d’un statut donné (A_VERIFIER par défaut) avec le lieu concerné, la source, l’auteur et la licence.',
+    })
+    @ApiBearerAuth('access-token')
+    @ApiQuery({
+        name: 'statut',
+        required: false,
+        enum: STATUTS_IMAGE_ADMIN,
+        example: 'A_VERIFIER',
+    })
+    @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+    @ApiQuery({ name: 'limite', required: false, type: Number, example: 20 })
+    @ApiOkResponse({ description: 'Images à examiner' })
+    @ApiBadRequestResponse({
+        description: 'Statut, page ou limite invalide',
+    })
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
+    @Get('admin/images')
+    listerImagesAdmin(
+        @Query('statut')
+        statut?: string,
+
+        @Query('page')
+        page?: string,
+
+        @Query('limite')
+        limite?: string,
+    ) {
+        const statutValide: StatutImageAdmin = statut
+            ? this.validerStatutImage(statut)
+            : 'A_VERIFIER';
+
+        return this.placesClient.send(
+            { cmd: 'places.images.admin.list' },
+            {
+                statut: statutValide,
+                page: this.validerEntierPositifOptionnel(page, 'page'),
+                limite: this.validerEntierPositifOptionnel(limite, 'limite'),
+            },
+        );
+    }
+
+    @ApiTags('Images (administration)')
+    @ApiOperation({
+        summary:
+            'Approuver une image',
+        description:
+            'Réservé aux administrateurs. L’image devient publique (VERIFIEE). Une licence est obligatoire : celle de la source ou celle fournie dans le corps de la requête. Avec principale=true, l’image devient l’image principale du lieu.',
+    })
+    @ApiBearerAuth('access-token')
+    @ApiParam({ name: 'id', type: Number, example: 12 })
+    @ApiBody({
+        required: false,
+        schema: {
+            type: 'object',
+            properties: {
+                principale: { type: 'boolean', example: true },
+                licence: { type: 'string', example: 'CC BY-SA 4.0' },
+                auteur: { type: 'string', example: 'Nom de l’auteur' },
+            },
+        },
+    })
+    @ApiOkResponse({ description: 'Image approuvée' })
+    @ApiBadRequestResponse({
+        description: 'Corps invalide ou licence manquante',
+    })
+    @ApiNotFoundResponse({ description: 'Image introuvable' })
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
+    @Post('admin/images/:id/valider')
+    @HttpCode(200)
+    async validerImageAdmin(
+        @Param('id', ParseIntPipe)
+        id: number,
+
+        @Body()
+        body: ValiderImageBody = {},
+    ) {
+        if (id <= 0) {
+            throw new BadRequestException(
+                'L’identifiant de l’image doit être supérieur à zéro.',
+            );
+        }
+
+        const corps = body ?? {};
+
+        if (
+            corps.principale !== undefined &&
+            typeof corps.principale !== 'boolean'
+        ) {
+            throw new BadRequestException(
+                'principale doit être un booléen.',
+            );
+        }
+
+        for (const champ of ['licence', 'auteur'] as const) {
+            const valeur = corps[champ];
+
+            if (
+                valeur !== undefined &&
+                (typeof valeur !== 'string' || valeur.length > 300)
+            ) {
+                throw new BadRequestException(
+                    `${champ} doit être un texte de 300 caractères au plus.`,
+                );
+            }
+        }
+
+        const reponse = await firstValueFrom(
+            this.placesClient.send<ReponseAdminImage>(
+                { cmd: 'places.images.admin.validate' },
+                {
+                    imageId: id,
+                    principale: corps.principale,
+                    licence: corps.licence,
+                    auteur: corps.auteur,
+                },
+            ),
+        );
+
+        return this.resultatAdminImage(reponse);
+    }
+
+    @ApiTags('Images (administration)')
+    @ApiOperation({
+        summary:
+            'Rejeter une image',
+        description:
+            'Réservé aux administrateurs. L’image n’est plus publique (REJETEE) mais reste enregistrée pour la traçabilité.',
+    })
+    @ApiBearerAuth('access-token')
+    @ApiParam({ name: 'id', type: Number, example: 12 })
+    @ApiOkResponse({ description: 'Image rejetée' })
+    @ApiNotFoundResponse({ description: 'Image introuvable' })
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
+    @Post('admin/images/:id/rejeter')
+    @HttpCode(200)
+    async rejeterImageAdmin(
+        @Param('id', ParseIntPipe)
+        id: number,
+    ) {
+        if (id <= 0) {
+            throw new BadRequestException(
+                'L’identifiant de l’image doit être supérieur à zéro.',
+            );
+        }
+
+        const reponse = await firstValueFrom(
+            this.placesClient.send<ReponseAdminImage>(
+                { cmd: 'places.images.admin.reject' },
+                { imageId: id },
+            ),
+        );
+
+        return this.resultatAdminImage(reponse);
+    }
+
+    private validerStatutImage(valeur: string): StatutImageAdmin {
+        const statut = STATUTS_IMAGE_ADMIN.find((s) => s === valeur);
+
+        if (!statut) {
+            throw new BadRequestException(
+                `Le statut doit être l’un de : ${STATUTS_IMAGE_ADMIN.join(', ')}.`,
+            );
+        }
+
+        return statut;
+    }
+
+    private validerEntierPositifOptionnel(
+        valeur: string | undefined,
+        nom: string,
+    ): number | undefined {
+        if (valeur === undefined) {
+            return undefined;
+        }
+
+        const nombre = Number(valeur);
+
+        if (!Number.isInteger(nombre) || nombre <= 0) {
+            throw new BadRequestException(
+                `Le paramètre ${nom} doit être un entier positif.`,
+            );
+        }
+
+        return nombre;
+    }
+
+    private resultatAdminImage(reponse: ReponseAdminImage) {
+        if (reponse.ok) {
+            return reponse.image;
+        }
+
+        if (reponse.code === 'INTROUVABLE') {
+            throw new NotFoundException(reponse.message);
+        }
+
+        if (reponse.code === 'DOUBLON') {
+            throw new ConflictException(reponse.message);
+        }
+
+        throw new BadRequestException(reponse.message);
     }
 
     @ApiTags('Importation')
@@ -321,6 +959,9 @@ export class ApiGatewayController {
         description:
             'Province ou région manquante dans la requête',
     })
+    @ApiBearerAuth('access-token')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
     @Post('places/import/region')
     importerRegion(
         @Body()
@@ -377,6 +1018,9 @@ export class ApiGatewayController {
             },
         },
     })
+    @ApiBearerAuth('access-token')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
     @Post('places/import/all')
     importerToutesLesRegions(): Observable<ImportAllResponse> {
         return this.placesClient
@@ -675,10 +1319,7 @@ export class ApiGatewayController {
     ): Promise<PlaceResponseDto> {
         const place =
             await firstValueFrom(
-                this.placesClient.send<
-                    PlaceResponseDto |
-                    null
-                >(
+                this.placesClient.send<PlaceResponseDto | null>(
                     {
                         cmd:
                             'places.findOne',
@@ -735,10 +1376,7 @@ export class ApiGatewayController {
 
         const place =
             await firstValueFrom(
-                this.placesClient.send<
-                    PlaceResponseDto |
-                    null
-                >(
+                this.placesClient.send<PlaceResponseDto | null>(
                     {
                         cmd:
                             'places.findBySlug',
@@ -794,12 +1432,8 @@ export class ApiGatewayController {
         isArray: true,
     })
     @Get('regions')
-    getRegions(): Observable<
-        RegionCountResponseDto[]
-    > {
-        return this.regionsClient.send<
-            RegionCountResponseDto[]
-        >(
+    getRegions(): Observable<RegionCountResponseDto[]> {
+        return this.regionsClient.send<RegionCountResponseDto[]>(
             {
                 cmd:
                     'regions.findAll',
@@ -845,10 +1479,7 @@ export class ApiGatewayController {
 
         const region =
             await firstValueFrom(
-                this.regionsClient.send<
-                    RegionDetailsResponseDto |
-                    null
-                >(
+                this.regionsClient.send<RegionDetailsResponseDto | null>(
                     {
                         cmd:
                             'regions.findBySlug',
@@ -911,10 +1542,7 @@ export class ApiGatewayController {
 
         const region =
             await firstValueFrom(
-                this.regionsClient.send<
-                    RegionCountResponseDto |
-                    null
-                >(
+                this.regionsClient.send<RegionCountResponseDto | null>(
                     {
                         cmd:
                             'regions.findOne',
@@ -1186,10 +1814,8 @@ export class ApiGatewayController {
             !Number.isFinite(
                 longitudeNombre,
             ) ||
-            longitudeNombre <
-            -180 ||
-            longitudeNombre >
-            180
+            longitudeNombre < -180 ||
+            longitudeNombre > 180
         ) {
             throw new BadRequestException(
                 'La longitude doit être comprise entre -180 et 180.',
@@ -1235,6 +1861,58 @@ export class ApiGatewayController {
         }
 
         return placeIdNombre;
+    }
+
+    /**
+     * Valide un paramètre numérique optionnel provenant d'une
+     * query string. Retourne undefined s'il est absent, et lève
+     * une BadRequestException s'il est fourni mais invalide
+     * (vide, non numérique, hors bornes ou non entier si requis).
+     * Utilisé par la route de test Geoapify.
+     */
+    private validerNombreOptionnel(
+        valeur: string | undefined,
+        nomParametre: string,
+        min: number,
+        max: number,
+        entier = false,
+    ): number | undefined {
+        if (valeur === undefined) {
+            return undefined;
+        }
+
+        const valeurNormalisee =
+            valeur.trim();
+
+        if (!valeurNormalisee) {
+            throw new BadRequestException(
+                `Le paramètre ${nomParametre} ne peut pas être vide.`,
+            );
+        }
+
+        const nombre =
+            Number(valeurNormalisee);
+
+        if (
+            !Number.isFinite(nombre) ||
+            nombre < min ||
+            nombre > max
+        ) {
+            throw new BadRequestException(
+                `Le paramètre ${nomParametre} doit être compris entre ${min} et ${max}.`,
+            );
+        }
+
+        if (
+            entier &&
+            !Number.isInteger(nombre)
+        ) {
+            throw new BadRequestException(
+                `Le paramètre ${nomParametre} doit être un entier.`,
+            );
+        }
+
+        return nombre;
     }
 
     // ======================================================

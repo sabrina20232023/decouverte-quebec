@@ -2,6 +2,35 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../common/generated/prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
+// Statuts autorisés dans les réponses publiques. Les images historiques
+// NON_EVALUEE restent visibles provisoirement, jusqu'à leur audit.
+const STATUTS_IMAGES_PUBLIQUES = [
+    'NON_EVALUEE',
+    'AUTO',
+    'VERIFIEE',
+] as const;
+
+/**
+ * Miniature publique d'un lieu : la première image publiable.
+ *
+ * - Lieu historique sans AUCUNE ligne PlaceImage : on conserve sa miniature
+ *   existante (Place.thumbnailUrl) pour qu'il ne perde pas son image avant
+ *   l'audit.
+ * - Lieu qui possède des images mais aucune publiable (A_VERIFIER, REJETEE) :
+ *   aucune miniature n'est exposée, même si Place.thumbnailUrl est renseigné,
+ *   car cette valeur peut provenir d'une recherche non validée.
+ */
+function miniaturePublique(lieu: {
+    thumbnailUrl: string | null;
+    images: Array<{ url: string }>;
+    _count: { images: number };
+}): string | null {
+    return (
+        lieu.images[0]?.url ??
+        (lieu._count.images === 0 ? lieu.thumbnailUrl : null)
+    );
+}
+
 interface PlacesFilters {
     recherche?: string;
     province?: string;
@@ -72,20 +101,15 @@ export class PlacesServiceService {
                 }
                 : {}),
 
-            ...(province
+            // province et region se combinent dans UNE seule condition :
+            // deux propriétés « region » se seraient écrasées.
+            ...(province || region
                 ? {
                     region: {
-                        province: {
-                            slug: province,
-                        },
-                    },
-                }
-                : {}),
-
-            ...(region
-                ? {
-                    region: {
-                        slug: region,
+                        ...(province
+                            ? { province: { slug: province } }
+                            : {}),
+                        ...(region ? { slug: region } : {}),
                     },
                 }
                 : {}),
@@ -143,11 +167,15 @@ export class PlacesServiceService {
                     ville: true,
                     latitude: true,
                     longitude: true,
+                    // Lue uniquement pour les lieux historiques sans image
+                    // enregistrée (voir miniaturePublique).
                     thumbnailUrl: true,
                     estGratuit: true,
                     note: true,
                     nombreAvis: true,
                     estVedette: true,
+
+                    _count: { select: { images: true } },
 
                     region: {
                         select: {
@@ -176,11 +204,12 @@ export class PlacesServiceService {
 
                     images: {
                         where: {
-                            estImagePrincipale: true,
+                            statut: { in: [...STATUTS_IMAGES_PUBLIQUES] },
                         },
-                        orderBy: {
-                            ordre: 'asc',
-                        },
+                        orderBy: [
+                            { estImagePrincipale: 'desc' },
+                            { ordre: 'asc' },
+                        ],
                         take: 1,
                         select: {
                             id: true,
@@ -217,8 +246,17 @@ export class PlacesServiceService {
             }),
         ]);
 
+        // Ne jamais publier thumbnailUrl directement depuis Place : une
+        // recherche Commons non validée pourrait l'avoir renseigné.
+        // On utilise une image enregistrée avec un statut publiable.
+        const dataPubliques = data.map(({ _count, ...lieu }) => ({
+            ...lieu,
+            thumbnailUrl: miniaturePublique({ ...lieu, _count }),
+            images: lieu.images.slice(0, 1),
+        }));
+
         return {
-            data,
+            data: dataPubliques,
             pagination: {
                 page: pageValide,
                 limit: limitValide,
@@ -231,7 +269,7 @@ export class PlacesServiceService {
     }
 
     async findOne(id: number) {
-        return this.prisma.place.findFirst({
+        const lieu = await this.prisma.place.findFirst({
             where: {
                 id,
                 estActif: true,
@@ -243,10 +281,15 @@ export class PlacesServiceService {
                     },
                 },
                 category: true,
+                _count: { select: { images: true } },
                 images: {
-                    orderBy: {
-                        ordre: 'asc',
+                    where: {
+                        statut: { in: [...STATUTS_IMAGES_PUBLIQUES] },
                     },
+                    orderBy: [
+                        { estImagePrincipale: 'desc' },
+                        { ordre: 'asc' },
+                    ],
                 },
                 links: {
                     orderBy: {
@@ -263,10 +306,21 @@ export class PlacesServiceService {
                 },
             },
         });
+
+        if (!lieu) {
+            return null;
+        }
+
+        const { _count, ...reste } = lieu;
+
+        return {
+            ...reste,
+            thumbnailUrl: miniaturePublique(lieu),
+        };
     }
 
     async findBySlug(slug: string) {
-        return this.prisma.place.findFirst({
+        const lieu = await this.prisma.place.findFirst({
             where: {
                 slug,
                 estActif: true,
@@ -278,10 +332,15 @@ export class PlacesServiceService {
                     },
                 },
                 category: true,
+                _count: { select: { images: true } },
                 images: {
-                    orderBy: {
-                        ordre: 'asc',
+                    where: {
+                        statut: { in: [...STATUTS_IMAGES_PUBLIQUES] },
                     },
+                    orderBy: [
+                        { estImagePrincipale: 'desc' },
+                        { ordre: 'asc' },
+                    ],
                 },
                 links: {
                     orderBy: {
@@ -298,5 +357,16 @@ export class PlacesServiceService {
                 },
             },
         });
+
+        if (!lieu) {
+            return null;
+        }
+
+        const { _count, ...reste } = lieu;
+
+        return {
+            ...reste,
+            thumbnailUrl: miniaturePublique(lieu),
+        };
     }
 }

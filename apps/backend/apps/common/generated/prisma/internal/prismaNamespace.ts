@@ -1801,6 +1801,9 @@ export const PlaceScalarFieldEnum = {
   estActif: 'estActif',
   sourceExterneId: 'sourceExterneId',
   sourceExterne: 'sourceExterne',
+  wikidataId: 'wikidataId',
+  imageDerniereTentative: 'imageDerniereTentative',
+  imageNombreTentatives: 'imageNombreTentatives',
   regionId: 'regionId',
   categoryId: 'categoryId',
   createdAt: 'createdAt',
@@ -1821,6 +1824,9 @@ export const PlaceImageScalarFieldEnum = {
   hauteur: 'hauteur',
   source: 'source',
   sourceUrl: 'sourceUrl',
+  auteur: 'auteur',
+  licence: 'licence',
+  statut: 'statut',
   placeId: 'placeId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -2083,6 +2089,20 @@ export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, '
  * Reference to a field of type 'Float[]'
  */
 export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
+    
+
+
+/**
+ * Reference to a field of type 'ImageStatut'
+ */
+export type EnumImageStatutFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ImageStatut'>
+    
+
+
+/**
+ * Reference to a field of type 'ImageStatut[]'
+ */
+export type ListEnumImageStatutFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ImageStatut[]'>
     
 
 

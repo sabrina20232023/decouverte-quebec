@@ -1,0 +1,9 @@
+
+# Rapports, sauvegardes et fichiers locaux
+apps/backend/rapports-*/
+apps/backend/sauvegardes-*/
+apps/backend/sortie-*.txt
+apps/backend/test-resultat.txt
+backups/
+*.lnk
+apps/backend/prisma/seed.backup.ts

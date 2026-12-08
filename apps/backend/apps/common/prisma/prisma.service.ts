@@ -1,4 +1,9 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+    Injectable,
+    OnModuleDestroy,
+    OnModuleInit,
+} from '@nestjs/common';
+
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
 
@@ -17,6 +22,9 @@ export class PrismaService
 
         const adapter = new PrismaPg({
             connectionString,
+            max: 5,
+            connectionTimeoutMillis: 10_000,
+            idleTimeoutMillis: 30_000,
         });
 
         super({ adapter });

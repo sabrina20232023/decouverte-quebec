@@ -6,6 +6,12 @@ import {
     GeoapifyService,
 } from './geoapify/geoapify.service';
 import { ImageService } from './images/image.service';
+import { PlaceImagesService } from './images/place-images.service';
+import type {
+    AjouterImageManuelle,
+    OptionsValidationImage,
+    StatutImageAdmin,
+} from './images/place-images.service';
 import { ImportService } from './import/import.service';
 import { PlacesServiceService } from './places-service.service';
 
@@ -28,6 +34,7 @@ interface GeoapifyTestPayload {
     longitude?: number;
     rayon?: number;
     limite?: number;
+    offset?: number;
     categories?: string[];
     langue?: 'fr' | 'en';
     seulementCanada?: boolean;
@@ -44,6 +51,20 @@ interface ImageTestPayload {
     province?: string;
 }
 
+interface ListeImagesAdminPayload {
+    statut?: StatutImageAdmin;
+    page?: number;
+    limite?: number;
+}
+
+interface ValiderImagePayload extends OptionsValidationImage {
+    imageId: number;
+}
+
+interface RejeterImagePayload {
+    imageId: number;
+}
+
 @Controller()
 export class PlacesServiceController {
     constructor(
@@ -51,6 +72,7 @@ export class PlacesServiceController {
         private readonly geoapifyService: GeoapifyService,
         private readonly importService: ImportService,
         private readonly imageService: ImageService,
+        private readonly placeImagesService: PlaceImagesService,
     ) { }
 
     @MessagePattern({ cmd: 'places.health' })
@@ -63,35 +85,49 @@ export class PlacesServiceController {
     }
 
     @MessagePattern({ cmd: 'places.findAll' })
-    findAll(@Payload() filters: PlacesFilters = {}) {
+    findAll(
+        @Payload()
+        filters: PlacesFilters = {},
+    ) {
         return this.placesService.findAll(filters);
     }
 
     @MessagePattern({ cmd: 'places.findOne' })
-    findOne(@Payload() payload: { id: number } | number) {
+    findOne(
+        @Payload()
+        payload: { id: number } | number,
+    ) {
         const id =
             typeof payload === 'number'
                 ? payload
                 : payload.id;
 
-        return this.placesService.findOne(Number(id));
+        return this.placesService.findOne(
+            Number(id),
+        );
     }
 
     @MessagePattern({ cmd: 'places.findBySlug' })
     findBySlug(
-        @Payload() payload: { slug: string } | string,
+        @Payload()
+        payload: { slug: string } | string,
     ) {
         const slug =
             typeof payload === 'string'
                 ? payload
                 : payload.slug;
 
-        return this.placesService.findBySlug(slug);
+        return this.placesService.findBySlug(
+            slug,
+        );
     }
 
-    @MessagePattern({ cmd: 'places.geoapify.test' })
+    @MessagePattern({
+        cmd: 'places.geoapify.test',
+    })
     async testerGeoapify(
-        @Payload() payload: GeoapifyTestPayload = {},
+        @Payload()
+        payload: GeoapifyTestPayload = {},
     ) {
         const params: GeoapifySearchParams = {
             latitude: Number(
@@ -106,6 +142,9 @@ export class PlacesServiceController {
             limite: Number(
                 payload.limite ?? 20,
             ),
+            offset: Number(
+                payload.offset ?? 0,
+            ),
             categories: payload.categories,
             langue: payload.langue ?? 'fr',
             seulementCanada:
@@ -113,9 +152,10 @@ export class PlacesServiceController {
         };
 
         const lieux =
-            await this.geoapifyService.rechercherLieuxProches(
-                params,
-            );
+            await this.geoapifyService
+                .rechercherLieuxProches(
+                    params,
+                );
 
         return {
             fournisseur: 'Geoapify',
@@ -124,8 +164,10 @@ export class PlacesServiceController {
                 longitude: params.longitude,
                 rayon: params.rayon,
                 limite: params.limite,
+                offset: params.offset,
                 categories:
-                    params.categories ?? 'catégories par défaut',
+                    params.categories ??
+                    'catégories par défaut',
                 langue: params.langue,
                 seulementCanada:
                     params.seulementCanada,
@@ -152,7 +194,8 @@ export class PlacesServiceController {
                 longitude:
                     lieu.properties.lon,
                 categories:
-                    lieu.properties.categories ?? [],
+                    lieu.properties.categories ??
+                    [],
                 siteWeb:
                     lieu.properties.website,
                 telephone:
@@ -166,7 +209,8 @@ export class PlacesServiceController {
         cmd: 'places.geoapify.quebec',
     })
     async rechercherLieuxAuQuebec(
-        @Payload() payload: GeoapifyTestPayload = {},
+        @Payload()
+        payload: GeoapifyTestPayload = {},
     ) {
         const latitude = Number(
             payload.latitude ?? 46.8139,
@@ -185,12 +229,13 @@ export class PlacesServiceController {
         );
 
         const lieux =
-            await this.geoapifyService.rechercherLieuxAuQuebec(
-                latitude,
-                longitude,
-                rayon,
-                limite,
-            );
+            await this.geoapifyService
+                .rechercherLieuxAuQuebec(
+                    latitude,
+                    longitude,
+                    rayon,
+                    limite,
+                );
 
         return {
             fournisseur: 'Geoapify',
@@ -200,9 +245,12 @@ export class PlacesServiceController {
         };
     }
 
-    @MessagePattern({ cmd: 'places.import.region' })
+    @MessagePattern({
+        cmd: 'places.import.region',
+    })
     importerRegion(
-        @Payload() payload: ImportRegionPayload,
+        @Payload()
+        payload: ImportRegionPayload,
     ) {
         return this.importService.importerRegion(
             payload.provinceSlug,
@@ -210,31 +258,110 @@ export class PlacesServiceController {
         );
     }
 
-    @MessagePattern({ cmd: 'places.import.all' })
+    @MessagePattern({
+        cmd: 'places.import.all',
+    })
     importerToutesLesRegionsActives() {
-        return this.importService.importerRegionsActives();
+        return this.importService
+            .importerRegionsActives();
     }
 
-    @MessagePattern({ cmd: 'places.images.test' })
+    @MessagePattern({
+        cmd: 'places.images.test',
+    })
     async testerRechercheImage(
-        @Payload() payload: ImageTestPayload,
+        @Payload()
+        payload: ImageTestPayload,
     ) {
         const image =
-            await this.imageService.rechercherImagePourLieu(
-                payload.nom,
-                payload.ville,
-                payload.province,
-            );
+            await this.imageService
+                .rechercherImagePourLieu(
+                    payload.nom,
+                    payload.ville,
+                    payload.province,
+                );
 
         return {
-            fournisseur: 'Wikimedia Commons',
+            fournisseur:
+                'Wikimedia Commons',
             recherche: {
                 nom: payload.nom,
-                ville: payload.ville ?? null,
-                province: payload.province ?? null,
+                ville:
+                    payload.ville ?? null,
+                province:
+                    payload.province ??
+                    null,
             },
             trouvee: image !== null,
             image,
         };
+    }
+
+    @MessagePattern({
+        cmd: 'places.images.enrich',
+    })
+    enrichirImagesManquantes(
+        @Payload()
+        payload: {
+            limite?: number;
+            offset?: number;
+        } = {},
+    ) {
+        return this.placeImagesService
+            .enrichirImagesManquantes(
+                payload.limite,
+                payload.offset,
+            );
+    }
+
+    @MessagePattern({
+        cmd: 'places.images.admin.create',
+    })
+    ajouterImageManuelle(
+        @Payload()
+        payload: AjouterImageManuelle,
+    ) {
+        return this.placeImagesService.ajouterImageManuelle(payload);
+    }
+
+    @MessagePattern({
+        cmd: 'places.images.admin.list',
+    })
+    listerImagesAdmin(
+        @Payload()
+        payload: ListeImagesAdminPayload = {},
+    ) {
+        return this.placeImagesService.listerImagesAdmin(
+            payload.statut,
+            payload.page,
+            payload.limite,
+        );
+    }
+
+    @MessagePattern({
+        cmd: 'places.images.admin.validate',
+    })
+    validerImage(
+        @Payload()
+        payload: ValiderImagePayload,
+    ) {
+        const { imageId, ...options } = payload;
+
+        return this.placeImagesService.validerImage(
+            Number(imageId),
+            options,
+        );
+    }
+
+    @MessagePattern({
+        cmd: 'places.images.admin.reject',
+    })
+    rejeterImage(
+        @Payload()
+        payload: RejeterImagePayload,
+    ) {
+        return this.placeImagesService.rejeterImage(
+            Number(payload.imageId),
+        );
     }
 }

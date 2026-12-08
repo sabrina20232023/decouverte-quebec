@@ -1,18 +1,45 @@
 import { Injectable, Logger } from '@nestjs/common';
+
 import { PrismaService } from '../../../common/prisma/prisma.service';
 import {
     GeoapifyFeature,
     GeoapifyService,
 } from '../geoapify/geoapify.service';
-import { ImageService } from '../images/image.service';
+import { WikipediaService } from '../wikipedia/wikipedia.service';
+import {
+    CandidatEvalue,
+    MAX_PARCS_NATIONAUX_PAR_DEFAUT,
+    MAX_PAR_VILLE_PAR_DEFAUT,
+    MAX_PAR_CATEGORIE_PAR_DEFAUT,
+    SCORE_MINIMUM_PAR_DEFAUT,
+    creerSlugDeBase,
+    construireAdresse,
+    determinerActiviteSlugs,
+    evaluerEtSelectionner,
+} from './import-regles';
 import {
     RegionImportConfig,
+    listerPointsRecherche,
     listerRegionsActives,
+    listerRegionsDeProvince,
     trouverConfigRegion,
 } from './regions-import.config';
 
+/** Client Prisma ou client de transaction (écritures d'un lieu). */
+type ClientEcriture = Pick<
+    PrismaService,
+    'place' | 'placeImage' | 'placeLink' | 'activity' | 'placeActivity'
+>;
+
 /**
  * Résumé d'un import pour une région donnée.
+ *
+ * - total : nombre de résultats Geoapify évalués ;
+ * - crees : nouveaux lieux enregistrés ;
+ * - misAJour : toujours 0 (un lieu existant n'est jamais modifié) ;
+ * - ignores : résultats non retenus (déjà présents, doublons probables,
+ *   autre région, non pertinents, objectif atteint...) ;
+ * - erreurs : échecs d'appel ou d'enregistrement.
  */
 export interface BilanImportRegion {
     provinceSlug: string;
@@ -21,152 +48,51 @@ export interface BilanImportRegion {
     crees: number;
     misAJour: number;
     ignores: number;
-    erreurs: Array<{ placeId?: string; nom?: string; message: string }>;
+    erreurs: Array<{
+        placeId?: string;
+        nom?: string;
+        message: string;
+    }>;
 }
 
-/*
- * ------------------------------------------------------------------
- * ASSOMPTIONS PAR DÉFAUT (à ajuster selon les résultats réels de Geoapify) :
- *
- * 1. Mapping catégorie Geoapify -> catégorie interne : basé sur des
- *    mots-clés recherchés dans le tableau `properties.categories`.
- *    Ordre de priorité : parc national > chute/cascade > point de vue
- *    > musée > site historique > (repli) quartier touristique.
- *
- * 2. Activités : heuristique simple par mots-clés. `photographie` est
- *    toujours ajoutée par défaut (activité universelle pour un lieu
- *    touristique), le reste dépend des catégories retournées.
- *
- * Les deux sont isolées dans des fonctions dédiées ci-dessous pour
- * être faciles à corriger sans toucher au reste du service.
- * ------------------------------------------------------------------
+/**
+ * Une recherche par groupe de catégories (au lieu d'une seule recherche
+ * large) : Geoapify classe les résultats par proximité, et un seul appel
+ * serait rempli par les parcs et petits équipements du centre-ville.
  */
-
-const MAPPING_CATEGORIE: Array<{ motsCles: string[]; slug: string }> = [
-    { motsCles: ['national_park', 'protected_area'], slug: 'parc-national' },
-    { motsCles: ['waterfall'], slug: 'chute-cascade' },
-    { motsCles: ['viewpoint'], slug: 'point-de-vue' },
-    { motsCles: ['museum'], slug: 'musee' },
-    { motsCles: ['beach'], slug: 'plage' },
-    { motsCles: ['zoo'], slug: 'zoo' },
-    { motsCles: ['aquarium'], slug: 'aquarium' },
-    { motsCles: ['botanical_garden'], slug: 'jardin-botanique' },
-    { motsCles: ['ski'], slug: 'station-de-ski' },
-    { motsCles: ['lighthouse'], slug: 'phare' },
-    {
-        motsCles: ['heritage', 'historic', 'memorial', 'monument', 'castle'],
-        slug: 'site-historique',
-    },
+const GROUPES_CATEGORIES: string[][] = [
+    ['national_park'],
+    ['heritage'],
+    ['tourism'],
+    ['natural'],
+    ['entertainment'],
 ];
 
-const CATEGORIE_PAR_DEFAUT = 'quartier-touristique';
-
-/*
- * ------------------------------------------------------------------
- * FILTRE DE PERTINENCE TOURISTIQUE (étape 2)
- *
- * Même en restreignant la recherche Geoapify aux groupes
- * tourism/entertainment/natural/heritage, certains résultats
- * n'ont aucun intérêt touristique réel (parking, banque, station-
- * service, pharmacie...). Ce filtre les écarte avant même la
- * catégorisation interne.
- *
- * Priorité : une correspondance d'INCLUSION l'emporte toujours sur
- * une correspondance d'EXCLUSION, pour éviter qu'un sous-mot ambigu
- * (ex. "office" dans "tourism.information.office", un centre
- * d'accueil touristique légitime) ne fasse rejeter un lieu pertinent
- * à cause du mot-clé d'exclusion "office" (bureaux/professions).
- *
- * Liste volontairement conservatrice pour un premier passage :
- * un lieu qui ne correspond à AUCUN mot-clé (ni inclusion, ni
- * exclusion) est ignoré par défaut, plutôt qu'importé "au cas où".
- * À élargir selon ce que les imports réels remontent comme faux
- * négatifs.
- * ------------------------------------------------------------------
- */
-
-const MOTS_CLES_INCLUSION_TOURISTIQUE: string[] = [
-    'park',
-    'waterfall',
-    'museum',
-    'castle',
-    'beach',
-    'viewpoint',
-    'attraction',
-    'monument',
-    'heritage',
-    'information',
-    'visitor',
-    'natural',
-    'national_park',
-    'protected_area',
-    'camp_site',
-    'zoo',
-    'aquarium',
-    'botanical_garden',
-    'theme_park',
-    'ski',
-    'marina',
-    'lighthouse',
-    'bridge',
-    'cave',
-];
-
-const MOTS_CLES_EXCLUSION_TOURISTIQUE: string[] = [
-    'parking',
-    'bank',
-    'atm',
-    'fuel',
-    'hospital',
-    'pharmacy',
-    'school',
-    'dentist',
-    'lawyer',
-    'office',
-    'supermarket',
-];
-
-const MAPPING_ACTIVITE: Array<{ motsCles: string[]; slug: string }> = [
-    { motsCles: ['forest', 'wood', 'hiking'], slug: 'randonnee' },
-    { motsCles: ['water', 'lake', 'river'], slug: 'kayak' },
-    { motsCles: ['park', 'picnic'], slug: 'pique-nique' },
-    { motsCles: ['wildlife', 'zoo', 'aquarium'], slug: 'observation-faune' },
-    { motsCles: ['bicycle', 'cycling'], slug: 'cyclisme' },
-    { motsCles: ['beach'], slug: 'baignade' },
-    { motsCles: ['ski'], slug: 'ski' },
-    { motsCles: ['camp_site'], slug: 'camping' },
-    { motsCles: ['marina'], slug: 'bateau' },
-    { motsCles: ['waterfall'], slug: 'photographie' },
-    { motsCles: ['whale'], slug: 'observation-baleines' },
-    { motsCles: ['climbing'], slug: 'escalade' },
-    { motsCles: ['snowshoe'], slug: 'raquette' },
-    { motsCles: ['canoe'], slug: 'canot' },
-    { motsCles: ['surf'], slug: 'surf' },
-    { motsCles: ['fishing'], slug: 'peche' },
-    { motsCles: ['cave', 'speleology'], slug: 'speleologie' },
-];
-
-const ACTIVITE_PAR_DEFAUT = 'photographie';
+const RESULTATS_PAR_GROUPE = 60;
 
 @Injectable()
 export class ImportService {
-    private readonly logger = new Logger(ImportService.name);
+    private readonly logger =
+        new Logger(ImportService.name);
 
     constructor(
         private readonly prisma: PrismaService,
         private readonly geoapifyService: GeoapifyService,
-        private readonly imageService: ImageService,
+        private readonly wikipediaService: WikipediaService,
     ) { }
 
     /**
-     * Importe une région précise identifiée par sa configuration
-     * dans REGIONS_A_IMPORTER.
+     * Importe une région précise identifiée par sa configuration.
      */
     async importerRegion(
         provinceSlug: string,
         regionSlug: string,
     ): Promise<BilanImportRegion> {
-        const config = trouverConfigRegion(provinceSlug, regionSlug);
+        const config =
+            trouverConfigRegion(
+                provinceSlug,
+                regionSlug,
+            );
 
         if (!config) {
             throw new Error(
@@ -174,17 +100,28 @@ export class ImportService {
             );
         }
 
-        return this.executerImportRegion(config);
+        return this.executerImportRegion(
+            config,
+        );
     }
 
     /**
-     * Importe toutes les régions actives (estActive: true) une à une.
+     * Importe toutes les régions actives (aucune par défaut).
      */
-    async importerRegionsActives(): Promise<BilanImportRegion[]> {
-        const bilans: BilanImportRegion[] = [];
+    async importerRegionsActives(): Promise<
+        BilanImportRegion[]
+    > {
+        const bilans: BilanImportRegion[] =
+            [];
 
-        for (const config of listerRegionsActives()) {
-            const bilan = await this.executerImportRegion(config);
+        for (
+            const config of listerRegionsActives()
+        ) {
+            const bilan =
+                await this.executerImportRegion(
+                    config,
+                );
+
             bilans.push(bilan);
         }
 
@@ -192,13 +129,15 @@ export class ImportService {
     }
 
     /**
-     * Déroule l'import complet pour une configuration de région donnée.
+     * Déroule l'import d'une région : n'ajoute que de NOUVEAUX lieux, jusqu'à
+     * l'objectif de la région, et ne modifie jamais un lieu existant.
      */
     private async executerImportRegion(
         config: RegionImportConfig,
     ): Promise<BilanImportRegion> {
         const bilan: BilanImportRegion = {
-            provinceSlug: config.provinceSlug,
+            provinceSlug:
+                config.provinceSlug,
             regionSlug: config.regionSlug,
             total: 0,
             crees: 0,
@@ -207,396 +146,725 @@ export class ImportService {
             erreurs: [],
         };
 
-        // 2. Vérifier que la province existe en base
-        const province = await this.prisma.province.findUnique({
-            where: { code: config.provinceCode },
-        });
+        const province =
+            await this.prisma.province.findUnique(
+                {
+                    where: {
+                        code: config.provinceCode,
+                    },
+                },
+            );
 
         if (!province) {
             bilan.erreurs.push({
-                message: `Province introuvable pour le code "${config.provinceCode}".`,
+                message:
+                    `Province introuvable pour le code ` +
+                    `"${config.provinceCode}".`,
             });
+
             return bilan;
         }
 
-        // 3. Vérifier que la région existe dans cette province
-        const region = await this.prisma.region.findUnique({
-            where: {
-                provinceId_slug: {
-                    provinceId: province.id,
-                    slug: config.regionSlug,
+        const regionsEnBase =
+            await this.prisma.region.findMany(
+                {
+                    where: {
+                        provinceId:
+                            province.id,
+                    },
+                    select: {
+                        id: true,
+                        slug: true,
+                    },
                 },
-            },
-        });
+            );
+
+        const region =
+            regionsEnBase.find(
+                (r) =>
+                    r.slug ===
+                    config.regionSlug,
+            );
 
         if (!region) {
             bilan.erreurs.push({
-                message: `Région introuvable pour "${config.provinceSlug}/${config.regionSlug}".`,
+                message:
+                    `Région introuvable pour ` +
+                    `"${config.provinceSlug}/${config.regionSlug}".`,
             });
+
             return bilan;
         }
 
-        // 4. Appeler Geoapify (avec pagination pour dépasser la limite
-        // de 100 résultats par appel imposée par l'API)
+        const idParSlug =
+            new Map(
+                regionsEnBase.map((r) => [
+                    r.slug,
+                    r.id,
+                ]),
+            );
+
+        // Seules les régions qui existent en base peuvent recevoir un lieu.
+        const centres =
+            listerRegionsDeProvince(
+                config.provinceSlug,
+            )
+                .filter((c) =>
+                    idParSlug.has(
+                        c.regionSlug,
+                    ),
+                )
+                .flatMap((c) =>
+                    listerPointsRecherche(c).map((point) => ({
+                        slug: c.regionSlug,
+                        latitude: point.latitude,
+                        longitude: point.longitude,
+                    })),
+                );
+
+        const existants =
+            await this.prisma.place.findMany(
+                {
+                    where: {
+                        region: {
+                            provinceId:
+                                province.id,
+                        },
+                    },
+                    select: {
+                        id: true,
+                        nom: true,
+                        latitude: true,
+                        longitude: true,
+                        regionId: true,
+                        sourceExterne: true,
+                        sourceExterneId: true,
+                    },
+                },
+            );
+
+        const nbDansRegion =
+            existants.filter(
+                (lieu) =>
+                    lieu.regionId ===
+                    region.id,
+            ).length;
+
+        if (nbDansRegion >= config.cibleLieux) {
+            this.logger.log(
+                `Import ${config.regionNom} : ${nbDansRegion} lieux déjà présents ` +
+                `(objectif ${config.cibleLieux}). Aucun appel Geoapify.`,
+            );
+
+            return bilan;
+        }
+
         let features: GeoapifyFeature[];
 
         try {
-            features = await this.geoapifyService.rechercherLieuxProchesPagine(
-                {
-                    latitude: config.latitude,
-                    longitude: config.longitude,
-                    rayon: config.rayonMetres,
-                    categories: config.categories,
-                    langue: 'fr',
-                    seulementCanada: true,
-                    countryCode: config.provinceCode ? 'ca' : undefined,
-                    provinceCode: config.provinceCode,
-                },
-                config.limiteImport,
-            );
+            features =
+                await this.collecterFeatures(
+                    config,
+                );
         } catch (error: unknown) {
             bilan.erreurs.push({
-                message: `Échec de l'appel Geoapify : ${error instanceof Error ? error.message : String(error)
+                message:
+                    `Échec de l'appel Geoapify : ${error instanceof Error
+                        ? error.message
+                        : String(error)
                     }`,
             });
+
             return bilan;
         }
 
-        bilan.total = features.length;
+        const evalues =
+            evaluerEtSelectionner(
+                features,
+                {
+                    regionSlug:
+                        config.regionSlug,
+                    centres,
+                    existants,
+                    regionId: region.id,
+                    cibleLieux:
+                        config.cibleLieux,
+                    scoreMinimum:
+                        SCORE_MINIMUM_PAR_DEFAUT,
+                    maxParCategorie:
+                        MAX_PAR_CATEGORIE_PAR_DEFAUT,
+                    maxParcsNationaux:
+                        MAX_PARCS_NATIONAUX_PAR_DEFAUT,
+                    maxParVille:
+                        MAX_PAR_VILLE_PAR_DEFAUT,
+                    lieuxPhares:
+                        config.lieuxPhares,
+                },
+            );
 
-        for (const feature of features) {
+        bilan.total = evalues.length;
+
+        const retenus =
+            evalues.filter(
+                (candidat) =>
+                    candidat.statut ===
+                    'retenu',
+            );
+
+        bilan.ignores =
+            evalues.length -
+            retenus.length;
+
+        for (const candidat of retenus) {
             try {
-                const resultat = await this.importerUnLieu(
-                    feature,
-                    region.id,
-                );
+                const resultat =
+                    await this.importerUnLieuAvecRetry(
+                        candidat,
+                        region.id,
+                    );
 
-                if (resultat === 'ignore') {
-                    bilan.ignores += 1;
-                } else if (resultat === 'cree') {
+                if (resultat === 'cree') {
                     bilan.crees += 1;
                 } else {
-                    bilan.misAJour += 1;
+                    bilan.ignores += 1;
                 }
             } catch (error: unknown) {
                 bilan.erreurs.push({
-                    placeId: feature.properties?.place_id,
-                    nom: feature.properties?.name,
+                    placeId:
+                        candidat.placeId,
+                    nom: candidat.nom,
                     message:
-                        error instanceof Error ? error.message : String(error),
+                        error instanceof Error
+                            ? error.message
+                            : String(error),
                 });
             }
         }
 
-        const conserves = bilan.crees + bilan.misAJour;
-        const rejetes = bilan.ignores + bilan.erreurs.length;
-
         this.logger.log(
             `\nImport ${config.regionNom}\n` +
-            `${bilan.total} reçus\n` +
-            `${conserves} conservés (${bilan.crees} créés, ${bilan.misAJour} mis à jour)\n` +
-            `${rejetes} rejetés (${bilan.ignores} filtrés/invalides, ${bilan.erreurs.length} erreurs)`,
+            `${nbDansRegion} lieux déjà présents, objectif ${config.cibleLieux}\n` +
+            `${bilan.total} résultats évalués\n` +
+            `${bilan.crees} créés\n` +
+            `${bilan.ignores} non retenus\n` +
+            `${bilan.erreurs.length} erreurs`,
         );
 
         return bilan;
     }
 
     /**
-     * 5-9. Transforme et enregistre un seul résultat Geoapify.
+     * Interroge Geoapify une fois par groupe de catégories. Un groupe en
+     * erreur est consigné puis ignoré ; l'import n'échoue que si tous les
+     * groupes échouent.
+     */
+    private async collecterFeatures(
+        config: RegionImportConfig,
+    ): Promise<GeoapifyFeature[]> {
+        const features: GeoapifyFeature[] =
+            [];
+        let erreurs = 0;
+        let derniereErreur: unknown;
+
+        const points = listerPointsRecherche(config);
+        const totalRequetes = points.length * GROUPES_CATEGORIES.length;
+
+        for (const point of points) {
+            for (const categories of GROUPES_CATEGORIES) {
+                try {
+                    const page = await this.avecReprise((essai) =>
+                        this.geoapifyService.rechercherLieuxProches({
+                            latitude: point.latitude,
+                            longitude: point.longitude,
+                            rayon: point.rayonMetres,
+                            categories,
+                            // Dernier essai : requête allégée (groupes lents en grande ville).
+                            limite: essai >= 2 ? 25 : RESULTATS_PAR_GROUPE,
+                            langue: 'fr',
+                            seulementCanada: true,
+                            countryCode: config.countryCode,
+                            provinceCode: config.provinceCode,
+                        }),
+                    );
+
+                    features.push(...page);
+                } catch (error: unknown) {
+                    erreurs += 1;
+                    derniereErreur = error;
+
+                    this.logger.warn(
+                        `Recherche "${point.nom}" / "${categories.join(',')}" ignorée : ${error instanceof Error
+                            ? error.message
+                            : String(error)
+                        }`,
+                    );
+                }
+            }
+        }
+
+        if (erreurs === totalRequetes) {
+            throw derniereErreur instanceof
+                Error
+                ? derniereErreur
+                : new Error(
+                    'Tous les groupes de catégories ont échoué.',
+                );
+        }
+
+        return features;
+    }
+
+    /** Réessaie une requête Geoapify (2 reprises, attente croissante). */
+    private async avecReprise<T>(
+        operation: (essai: number) => Promise<T>,
+    ): Promise<T> {
+        let derniere: unknown;
+
+        for (let essai = 0; essai < 3; essai += 1) {
+            try {
+                return await operation(essai);
+            } catch (error: unknown) {
+                derniere = error;
+                await new Promise<void>((resolve) =>
+                    setTimeout(resolve, 800 * (essai + 1)),
+                );
+            }
+        }
+
+        throw derniere;
+    }
+
+    /**
+     * Réessaie uniquement les erreurs de connexion temporaires à PostgreSQL.
+     */
+    private async importerUnLieuAvecRetry(
+        candidat: CandidatEvalue,
+        regionId: number,
+    ): Promise<'cree' | 'ignore'> {
+        const maxTentatives = 3;
+
+        for (let tentative = 1; tentative <= maxTentatives; tentative++) {
+            try {
+                return await this.importerUnLieu(candidat, regionId);
+            } catch (error: unknown) {
+                if (
+                    !this.estErreurConnexionTemporaire(error) ||
+                    tentative === maxTentatives
+                ) {
+                    throw error;
+                }
+
+                const attenteMs = tentative * 2_000;
+                this.logger.warn(
+                    `Connexion PostgreSQL interrompue pour ` +
+                    `"${candidat.nom || 'lieu sans nom'}". ` +
+                    `Nouvelle tentative ${tentative + 1}/${maxTentatives} ` +
+                    `dans ${attenteMs / 1000} s.`,
+                );
+
+                await new Promise<void>((resolve) =>
+                    setTimeout(resolve, attenteMs),
+                );
+            }
+        }
+
+        // La boucle retourne ou lève toujours une erreur.
+        throw new Error('Nombre maximal de tentatives atteint.');
+    }
+
+    private estErreurConnexionTemporaire(error: unknown): boolean {
+        const details = this.decrireErreur(error);
+        return (
+            /\bP1001\b|\bP1002\b|\bP1017\b/i.test(details) ||
+            /can.t reach database server|server has closed the connection|connection terminated unexpectedly|connection terminated due to connection timeout|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/i.test(details)
+        );
+    }
+
+    private decrireErreur(error: unknown): string {
+        if (!(error instanceof Error)) {
+            return String(error);
+        }
+
+        const erreurAvecCode = error as Error & {
+            code?: string;
+            cause?: unknown;
+        };
+
+        const cause = erreurAvecCode.cause;
+        const causeTexte =
+            cause && cause !== error
+                ? cause instanceof Error
+                    ? `${cause.name} ${cause.message}`
+                    : String(cause)
+                : '';
+
+        return [
+            erreurAvecCode.code ?? '',
+            error.message,
+            causeTexte,
+        ].join(' ');
+    }
+
+    /**
+     * Enregistre un NOUVEAU lieu retenu. Si le lieu existe déjà (course entre
+     * deux imports), il est laissé tel quel.
      */
     private async importerUnLieu(
-        feature: GeoapifyFeature,
+        candidat: CandidatEvalue,
         regionId: number,
-    ): Promise<'cree' | 'mis_a_jour' | 'ignore'> {
-        const properties = feature.properties;
+    ): Promise<'cree' | 'ignore'> {
+        const properties =
+            candidat.feature.properties;
 
-        // 5. Ignorer les résultats sans nom ou sans identifiant
-        // (GeoapifyService.estLieuValide filtre déjà la plupart des cas,
-        // ce contrôle reste une sécurité supplémentaire ici)
-        const nom = properties.name?.trim();
-        const placeId = properties.place_id?.trim();
+        const nom = candidat.nom;
+        const placeId = candidat.placeId;
 
         if (!nom || !placeId) {
             return 'ignore';
         }
 
-        // 5b. Ignorer les lieux qui ne sont pas pertinents pour un
-        // usage touristique (parking, banque, pharmacie, etc.)
-        if (!this.estLieuTouristique(properties.categories ?? [])) {
+        const lieuExistant =
+            await this.prisma.place.findUnique(
+                {
+                    where: {
+                        sourceExterne_sourceExterneId:
+                        {
+                            sourceExterne:
+                                'geoapify',
+                            sourceExterneId:
+                                placeId,
+                        },
+                    },
+                },
+            );
+
+        if (lieuExistant) {
             return 'ignore';
         }
 
-        const latitude = Number(
-            properties.lat ?? feature.geometry?.coordinates?.[1],
-        );
-        const longitude = Number(
-            properties.lon ?? feature.geometry?.coordinates?.[0],
-        );
-
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-            return 'ignore';
-        }
-
-        // 7. Trouver la catégorie interne correspondante
-        const categorySlug = this.determinerCategorieSlug(
-            properties.categories ?? [],
-        );
-
-        const category = await this.prisma.category.findUnique({
-            where: { slug: categorySlug },
-        });
+        const category =
+            await this.prisma.category.findUnique(
+                {
+                    where: {
+                        slug:
+                            candidat.categorieSlug,
+                    },
+                },
+            );
 
         if (!category) {
             throw new Error(
-                `Catégorie interne "${categorySlug}" introuvable en base (le seed doit la créer).`,
+                `Catégorie interne "${candidat.categorieSlug}" introuvable en base ` +
+                `(le seed doit la créer).`,
             );
         }
 
-        // 8. Créer ou mettre à jour le lieu (déduplication via
-        // sourceExterne + sourceExterneId, prévus dans le schéma)
-        const lieuExistant = await this.prisma.place.findUnique({
-            where: {
-                sourceExterne_sourceExterneId: {
-                    sourceExterne: 'geoapify',
-                    sourceExterneId: placeId,
-                },
-            },
-        });
+        /**
+         * Enrichissement Wikipédia : uniquement par la référence explicite
+         * fournie par Geoapify (jamais par recherche sur le nom).
+         */
+        const wikipediaReference =
+            properties.wiki_and_media
+                ?.wikipedia;
 
-        const slug = lieuExistant
-            ? lieuExistant.slug
-            : await this.genererSlugUnique(nom);
+        const wikipedia =
+            wikipediaReference
+                ? await this.wikipediaService.enrichirDepuisReference(
+                    wikipediaReference,
+                )
+                : null;
 
-        const donneesLieu = {
-            nom,
-            resume: properties.formatted ?? null,
-            description: properties.formatted ?? null,
-            adresse: properties.address_line1 ?? properties.street ?? null,
-            ville: properties.city ?? properties.municipality ?? null,
-            codePostal: properties.postcode ?? null,
-            latitude,
-            longitude,
-            telephone: properties.phone ?? properties.contact?.phone ?? null,
-            email: properties.email ?? properties.contact?.email ?? null,
-            siteWeb: properties.website ?? null,
-            estGratuit: false,
-            regionId,
-            categoryId: category.id,
-            sourceExterne: 'geoapify',
-            sourceExterneId: placeId,
-            estActif: true,
-        };
+        const slug =
+            await this.genererSlugUnique(
+                nom,
+            );
 
-        const place = lieuExistant
-            ? await this.prisma.place.update({
-                where: { id: lieuExistant.id },
-                data: donneesLieu,
-            })
-            : await this.prisma.place.create({
-                data: { ...donneesLieu, slug },
-            });
+        const resume =
+            wikipedia?.resume ??
+            null;
 
-        // 8b. Enrichir le lieu avec une image Wikimedia lorsqu'il
-        // n'en possède pas encore.
-        if (!place.thumbnailUrl) {
-            const image =
-                await this.imageService.rechercherImagePourLieu(
-                    nom,
-                    donneesLieu.ville,
-                    properties.state ?? null,
+        const description =
+            wikipedia?.description ??
+            null;
+
+        const adresse =
+            construireAdresse(
+                properties,
+                nom,
+            );
+
+        const ville =
+            candidat.ville;
+
+        const codePostal =
+            properties.postcode?.trim() ||
+            null;
+
+        const telephone =
+            properties.phone?.trim() ||
+            properties.contact?.phone?.trim() ||
+            null;
+
+        const email =
+            properties.email?.trim() ||
+            properties.contact?.email?.trim() ||
+            null;
+
+        const siteWeb =
+            properties.website?.trim() ||
+            null;
+
+        // Création du lieu et de ses éléments liés (image, liens, activités)
+        // dans une seule transaction : tout est enregistré, ou rien.
+        await this.prisma.$transaction(async (tx) => {
+            const db: ClientEcriture = tx;
+
+            const place =
+                await db.place.create(
+                    {
+                        data: {
+                            nom,
+                            slug,
+                            resume,
+                            description,
+
+                            adresse,
+                            ville,
+                            codePostal,
+
+                            latitude:
+                                candidat.latitude,
+                            longitude:
+                                candidat.longitude,
+
+                            telephone,
+                            email,
+                            siteWeb,
+
+                            // Valeur technique par défaut : ne pas l'interpréter
+                            // comme « lieu payant » dans le frontend.
+                            estGratuit: false,
+
+                            regionId,
+                            categoryId:
+                                category.id,
+
+                            sourceExterne:
+                                'geoapify',
+                            sourceExterneId:
+                                placeId,
+
+                            estActif: true,
+                        },
+                    },
                 );
 
-            if (image) {
-                await this.prisma.place.update({
-                    where: {
-                        id: place.id,
-                    },
-                    data: {
-                        thumbnailUrl: image.thumbnailUrl,
-                    },
-                });
-
-                const imageExistante =
-                    await this.prisma.placeImage.findFirst({
-                        where: {
-                            placeId: place.id,
-                            url: image.url,
-                        },
-                    });
-
-                if (!imageExistante) {
-                    const imagePrincipaleExistante =
-                        await this.prisma.placeImage.findFirst({
-                            where: {
-                                placeId: place.id,
-                                estImagePrincipale: true,
-                            },
-                        });
-
-                    await this.prisma.placeImage.create({
-                        data: {
-                            placeId: place.id,
-                            url: image.url,
-                            titre: image.titre,
-                            altText: image.altText,
-                            ordre: imagePrincipaleExistante ? 2 : 1,
-                            estImagePrincipale:
-                                !imagePrincipaleExistante,
-                            source: image.source,
-                            sourceUrl: image.sourceUrl,
-                        },
-                    });
-                }
+            /**
+             * Image : seule celle de l'article Wikipédia référencé par Geoapify
+             * est enregistrée, en quarantaine (A_VERIFIER). Place.thumbnailUrl
+             * n'est jamais modifié.
+             */
+            if (wikipedia?.thumbnailUrl) {
+                await this.enregistrerImageWikipedia(
+                    db,
+                    place.id,
+                    nom,
+                    wikipedia.thumbnailUrl,
+                    wikipedia.imageUrl ?? wikipedia.thumbnailUrl,
+                    wikipedia.pageUrl,
+                );
             }
-        }
 
-        // 9. Ajouter le lien officiel lorsqu'il existe
-        // (option B : findFirst + create, en attendant d'ajouter
-        // @@unique([placeId, url]) au schéma une fois l'importateur validé)
-        if (properties.website) {
-            const url = properties.website.trim();
-
-            if (url) {
-                const lienExistant = await this.prisma.placeLink.findFirst({
-                    where: {
-                        placeId: place.id,
-                        url,
-                    },
-                });
-
-                if (!lienExistant) {
-                    await this.prisma.placeLink.create({
-                        data: {
-                            placeId: place.id,
-                            titre: 'Site officiel',
-                            url,
-                            type: 'OFFICIAL',
-                            ordre: 1,
-                        },
-                    });
-                }
+            if (siteWeb) {
+                await this.ajouterLienSiAbsent(
+                    db,
+                    place.id,
+                    'Site officiel',
+                    siteWeb,
+                    'OFFICIAL',
+                    1,
+                );
             }
-        }
 
-        // Activités par défaut (heuristique — voir note en haut du fichier)
-        const activitySlugs = this.determinerActiviteSlugs(
-            properties.categories ?? [],
-        );
+            if (wikipedia?.pageUrl) {
+                await this.ajouterLienSiAbsent(
+                    db,
+                    place.id,
+                    'Wikipédia',
+                    wikipedia.pageUrl,
+                    'OTHER',
+                    2,
+                );
+            }
 
-        await this.rattacherActivites(place.id, activitySlugs);
+            await this.rattacherActivites(
+                db,
+                place.id,
+                determinerActiviteSlugs(
+                    properties.categories ??
+                    [],
+                ),
+            );
+        }, { timeout: 20_000, maxWait: 10_000 });
 
-        return lieuExistant ? 'mis_a_jour' : 'cree';
+        return 'cree';
     }
 
     /**
-     * Détermine si un lieu Geoapify est pertinent pour une application
-     * touristique, selon les mots-clés d'inclusion/exclusion définis
-     * en haut du fichier. L'inclusion est toujours prioritaire sur
-     * l'exclusion (voir commentaire au-dessus des listes).
+     * Enregistre une image provenant directement de l'article
+     * Wikipédia identifié par Geoapify.
      */
-    private estLieuTouristique(categories: string[]): boolean {
-        const categoriesLower = categories.map((c) => c.toLowerCase());
+    private async enregistrerImageWikipedia(
+        db: ClientEcriture,
+        placeId: number,
+        nom: string,
+        _thumbnailUrl: string,
+        imageUrl: string,
+        pageUrl: string,
+    ): Promise<void> {
+        const imageExistante = await db.placeImage.findFirst({
+            where: { placeId, url: imageUrl },
+            select: { id: true },
+        });
+        if (imageExistante) return;
 
-        const correspondInclusion = MOTS_CLES_INCLUSION_TOURISTIQUE.some(
-            (motCle) => categoriesLower.some((c) => c.includes(motCle)),
-        );
-
-        if (correspondInclusion) {
-            return true;
-        }
-
-        const correspondExclusion = MOTS_CLES_EXCLUSION_TOURISTIQUE.some(
-            (motCle) => categoriesLower.some((c) => c.includes(motCle)),
-        );
-
-        if (correspondExclusion) {
-            return false;
-        }
-
-        // Ni inclusion ni exclusion : approche conservatrice, on ignore
-        // par défaut plutôt que d'importer un lieu non qualifié.
-        return false;
+        const derniereImage = await db.placeImage.findFirst({
+            where: { placeId },
+            orderBy: { ordre: 'desc' },
+            select: { ordre: true },
+        });
+        await db.placeImage.create({
+            data: {
+                placeId,
+                url: imageUrl,
+                titre: nom,
+                altText: `Image de ${nom}`,
+                ordre: (derniereImage?.ordre ?? 0) + 1,
+                estImagePrincipale: false,
+                source: 'Wikipedia',
+                sourceUrl: pageUrl,
+                statut: 'A_VERIFIER',
+            },
+        });
     }
 
-    private determinerCategorieSlug(categories: string[]): string {
-        const categoriesLower = categories.map((c) => c.toLowerCase());
+    /**
+     * Ajoute un lien uniquement s'il n'existe pas déjà pour ce lieu.
+     */
+    private async ajouterLienSiAbsent(
+        db: ClientEcriture,
+        placeId: number,
+        titre: string,
+        urlBrute: string,
+        type: 'OFFICIAL' | 'OTHER',
+        ordre: number,
+    ): Promise<void> {
+        const url =
+            urlBrute.trim();
 
-        for (const regle of MAPPING_CATEGORIE) {
-            const correspond = regle.motsCles.some((motCle) =>
-                categoriesLower.some((c) => c.includes(motCle)),
-            );
-
-            if (correspond) {
-                return regle.slug;
-            }
+        if (!url) {
+            return;
         }
 
-        return CATEGORIE_PAR_DEFAUT;
-    }
-
-    private determinerActiviteSlugs(categories: string[]): string[] {
-        const categoriesLower = categories.map((c) => c.toLowerCase());
-        const slugs = new Set<string>([ACTIVITE_PAR_DEFAUT]);
-
-        for (const regle of MAPPING_ACTIVITE) {
-            const correspond = regle.motsCles.some((motCle) =>
-                categoriesLower.some((c) => c.includes(motCle)),
+        const lienExistant =
+            await db.placeLink.findFirst(
+                {
+                    where: {
+                        placeId,
+                        url,
+                    },
+                },
             );
 
-            if (correspond) {
-                slugs.add(regle.slug);
-            }
+        if (lienExistant) {
+            return;
         }
 
-        return Array.from(slugs);
+        await db.placeLink.create({
+            data: {
+                placeId,
+                titre,
+                url,
+                type,
+                ordre,
+            },
+        });
     }
 
     private async rattacherActivites(
+        db: ClientEcriture,
         placeId: number,
         activitySlugs: string[],
     ): Promise<void> {
-        const activites = await this.prisma.activity.findMany({
-            where: { slug: { in: activitySlugs } },
-        });
-
-        for (const [index, activite] of activites.entries()) {
-            await this.prisma.placeActivity.upsert({
-                where: {
-                    placeId_activityId: {
-                        placeId,
-                        activityId: activite.id,
+        const activites =
+            await db.activity.findMany(
+                {
+                    where: {
+                        slug: {
+                            in:
+                                activitySlugs,
+                        },
                     },
                 },
-                update: {},
-                create: {
-                    placeId,
-                    activityId: activite.id,
-                    ordre: index + 1,
+            );
+
+        for (
+            const [
+                index,
+                activite,
+            ] of activites.entries()
+        ) {
+            await db.placeActivity.upsert(
+                {
+                    where: {
+                        placeId_activityId:
+                        {
+                            placeId,
+                            activityId:
+                                activite.id,
+                        },
+                    },
+                    update: {},
+                    create: {
+                        placeId,
+                        activityId:
+                            activite.id,
+                        ordre:
+                            index + 1,
+                    },
                 },
-            });
+            );
         }
     }
 
     /**
-     * Génère un slug unique à partir du nom du lieu, en ajoutant
-     * un suffixe numérique en cas de collision.
+     * Génère un slug unique à partir du nom du lieu.
      */
-    private async genererSlugUnique(nom: string): Promise<string> {
-        const base = nom
-            .toLowerCase()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/(^-|-$)/g, '');
+    private async genererSlugUnique(
+        nom: string,
+    ): Promise<string> {
+        const base =
+            creerSlugDeBase(
+                nom,
+            );
 
-        let slug = base || 'lieu';
+        let slug = base;
+
         let compteur = 1;
 
         while (
-            await this.prisma.place.findUnique({ where: { slug } })
+            await this.prisma.place.findUnique(
+                {
+                    where: {
+                        slug,
+                    },
+                },
+            )
         ) {
             compteur += 1;
-            slug = `${base}-${compteur}`;
+
+            slug =
+                `${base}-${compteur}`;
         }
 
         return slug;

@@ -711,10 +711,6 @@ export type WeatherForecastUncheckedUpdateManyWithoutPlaceNestedInput = {
   deleteMany?: Prisma.WeatherForecastScalarWhereInput | Prisma.WeatherForecastScalarWhereInput[]
 }
 
-export type NullableDateTimeFieldUpdateOperationsInput = {
-  set?: Date | string | null
-}
-
 export type WeatherForecastCreateWithoutPlaceInput = {
   datePrevision: Date | string
   temperatureMin?: number | null

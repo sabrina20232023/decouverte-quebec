@@ -32,6 +32,7 @@ export type PlaceAvgAggregateOutputType = {
   longitude: number | null
   note: number | null
   nombreAvis: number | null
+  imageNombreTentatives: number | null
   regionId: number | null
   categoryId: number | null
 }
@@ -42,6 +43,7 @@ export type PlaceSumAggregateOutputType = {
   longitude: number | null
   note: number | null
   nombreAvis: number | null
+  imageNombreTentatives: number | null
   regionId: number | null
   categoryId: number | null
 }
@@ -73,6 +75,9 @@ export type PlaceMinAggregateOutputType = {
   estActif: boolean | null
   sourceExterneId: string | null
   sourceExterne: string | null
+  wikidataId: string | null
+  imageDerniereTentative: Date | null
+  imageNombreTentatives: number | null
   regionId: number | null
   categoryId: number | null
   createdAt: Date | null
@@ -106,6 +111,9 @@ export type PlaceMaxAggregateOutputType = {
   estActif: boolean | null
   sourceExterneId: string | null
   sourceExterne: string | null
+  wikidataId: string | null
+  imageDerniereTentative: Date | null
+  imageNombreTentatives: number | null
   regionId: number | null
   categoryId: number | null
   createdAt: Date | null
@@ -139,6 +147,9 @@ export type PlaceCountAggregateOutputType = {
   estActif: number
   sourceExterneId: number
   sourceExterne: number
+  wikidataId: number
+  imageDerniereTentative: number
+  imageNombreTentatives: number
   regionId: number
   categoryId: number
   createdAt: number
@@ -153,6 +164,7 @@ export type PlaceAvgAggregateInputType = {
   longitude?: true
   note?: true
   nombreAvis?: true
+  imageNombreTentatives?: true
   regionId?: true
   categoryId?: true
 }
@@ -163,6 +175,7 @@ export type PlaceSumAggregateInputType = {
   longitude?: true
   note?: true
   nombreAvis?: true
+  imageNombreTentatives?: true
   regionId?: true
   categoryId?: true
 }
@@ -194,6 +207,9 @@ export type PlaceMinAggregateInputType = {
   estActif?: true
   sourceExterneId?: true
   sourceExterne?: true
+  wikidataId?: true
+  imageDerniereTentative?: true
+  imageNombreTentatives?: true
   regionId?: true
   categoryId?: true
   createdAt?: true
@@ -227,6 +243,9 @@ export type PlaceMaxAggregateInputType = {
   estActif?: true
   sourceExterneId?: true
   sourceExterne?: true
+  wikidataId?: true
+  imageDerniereTentative?: true
+  imageNombreTentatives?: true
   regionId?: true
   categoryId?: true
   createdAt?: true
@@ -260,6 +279,9 @@ export type PlaceCountAggregateInputType = {
   estActif?: true
   sourceExterneId?: true
   sourceExterne?: true
+  wikidataId?: true
+  imageDerniereTentative?: true
+  imageNombreTentatives?: true
   regionId?: true
   categoryId?: true
   createdAt?: true
@@ -380,6 +402,9 @@ export type PlaceGroupByOutputType = {
   estActif: boolean
   sourceExterneId: string | null
   sourceExterne: string | null
+  wikidataId: string | null
+  imageDerniereTentative: Date | null
+  imageNombreTentatives: number
   regionId: number
   categoryId: number
   createdAt: Date
@@ -436,6 +461,9 @@ export type PlaceWhereInput = {
   estActif?: Prisma.BoolFilter<"Place"> | boolean
   sourceExterneId?: Prisma.StringNullableFilter<"Place"> | string | null
   sourceExterne?: Prisma.StringNullableFilter<"Place"> | string | null
+  wikidataId?: Prisma.StringNullableFilter<"Place"> | string | null
+  imageDerniereTentative?: Prisma.DateTimeNullableFilter<"Place"> | Date | string | null
+  imageNombreTentatives?: Prisma.IntFilter<"Place"> | number
   regionId?: Prisma.IntFilter<"Place"> | number
   categoryId?: Prisma.IntFilter<"Place"> | number
   createdAt?: Prisma.DateTimeFilter<"Place"> | Date | string
@@ -477,6 +505,9 @@ export type PlaceOrderByWithRelationInput = {
   estActif?: Prisma.SortOrder
   sourceExterneId?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceExterne?: Prisma.SortOrderInput | Prisma.SortOrder
+  wikidataId?: Prisma.SortOrderInput | Prisma.SortOrder
+  imageDerniereTentative?: Prisma.SortOrderInput | Prisma.SortOrder
+  imageNombreTentatives?: Prisma.SortOrder
   regionId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -522,6 +553,9 @@ export type PlaceWhereUniqueInput = Prisma.AtLeast<{
   estActif?: Prisma.BoolFilter<"Place"> | boolean
   sourceExterneId?: Prisma.StringNullableFilter<"Place"> | string | null
   sourceExterne?: Prisma.StringNullableFilter<"Place"> | string | null
+  wikidataId?: Prisma.StringNullableFilter<"Place"> | string | null
+  imageDerniereTentative?: Prisma.DateTimeNullableFilter<"Place"> | Date | string | null
+  imageNombreTentatives?: Prisma.IntFilter<"Place"> | number
   regionId?: Prisma.IntFilter<"Place"> | number
   categoryId?: Prisma.IntFilter<"Place"> | number
   createdAt?: Prisma.DateTimeFilter<"Place"> | Date | string
@@ -563,6 +597,9 @@ export type PlaceOrderByWithAggregationInput = {
   estActif?: Prisma.SortOrder
   sourceExterneId?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceExterne?: Prisma.SortOrderInput | Prisma.SortOrder
+  wikidataId?: Prisma.SortOrderInput | Prisma.SortOrder
+  imageDerniereTentative?: Prisma.SortOrderInput | Prisma.SortOrder
+  imageNombreTentatives?: Prisma.SortOrder
   regionId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -604,6 +641,9 @@ export type PlaceScalarWhereWithAggregatesInput = {
   estActif?: Prisma.BoolWithAggregatesFilter<"Place"> | boolean
   sourceExterneId?: Prisma.StringNullableWithAggregatesFilter<"Place"> | string | null
   sourceExterne?: Prisma.StringNullableWithAggregatesFilter<"Place"> | string | null
+  wikidataId?: Prisma.StringNullableWithAggregatesFilter<"Place"> | string | null
+  imageDerniereTentative?: Prisma.DateTimeNullableWithAggregatesFilter<"Place"> | Date | string | null
+  imageNombreTentatives?: Prisma.IntWithAggregatesFilter<"Place"> | number
   regionId?: Prisma.IntWithAggregatesFilter<"Place"> | number
   categoryId?: Prisma.IntWithAggregatesFilter<"Place"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Place"> | Date | string
@@ -636,6 +676,9 @@ export type PlaceCreateInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   region: Prisma.RegionCreateNestedOneWithoutPlacesInput
@@ -675,6 +718,9 @@ export type PlaceUncheckedCreateInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   regionId: number
   categoryId: number
   createdAt?: Date | string
@@ -713,6 +759,9 @@ export type PlaceUpdateInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   region?: Prisma.RegionUpdateOneRequiredWithoutPlacesNestedInput
@@ -752,6 +801,9 @@ export type PlaceUncheckedUpdateInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   regionId?: Prisma.IntFieldUpdateOperationsInput | number
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -791,6 +843,9 @@ export type PlaceCreateManyInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   regionId: number
   categoryId: number
   createdAt?: Date | string
@@ -823,6 +878,9 @@ export type PlaceUpdateManyMutationInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -854,6 +912,9 @@ export type PlaceUncheckedUpdateManyInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   regionId?: Prisma.IntFieldUpdateOperationsInput | number
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -902,6 +963,9 @@ export type PlaceCountOrderByAggregateInput = {
   estActif?: Prisma.SortOrder
   sourceExterneId?: Prisma.SortOrder
   sourceExterne?: Prisma.SortOrder
+  wikidataId?: Prisma.SortOrder
+  imageDerniereTentative?: Prisma.SortOrder
+  imageNombreTentatives?: Prisma.SortOrder
   regionId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -914,6 +978,7 @@ export type PlaceAvgOrderByAggregateInput = {
   longitude?: Prisma.SortOrder
   note?: Prisma.SortOrder
   nombreAvis?: Prisma.SortOrder
+  imageNombreTentatives?: Prisma.SortOrder
   regionId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
 }
@@ -945,6 +1010,9 @@ export type PlaceMaxOrderByAggregateInput = {
   estActif?: Prisma.SortOrder
   sourceExterneId?: Prisma.SortOrder
   sourceExterne?: Prisma.SortOrder
+  wikidataId?: Prisma.SortOrder
+  imageDerniereTentative?: Prisma.SortOrder
+  imageNombreTentatives?: Prisma.SortOrder
   regionId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -978,6 +1046,9 @@ export type PlaceMinOrderByAggregateInput = {
   estActif?: Prisma.SortOrder
   sourceExterneId?: Prisma.SortOrder
   sourceExterne?: Prisma.SortOrder
+  wikidataId?: Prisma.SortOrder
+  imageDerniereTentative?: Prisma.SortOrder
+  imageNombreTentatives?: Prisma.SortOrder
   regionId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -990,6 +1061,7 @@ export type PlaceSumOrderByAggregateInput = {
   longitude?: Prisma.SortOrder
   note?: Prisma.SortOrder
   nombreAvis?: Prisma.SortOrder
+  imageNombreTentatives?: Prisma.SortOrder
   regionId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
 }
@@ -1097,6 +1169,10 @@ export type NullableFloatFieldUpdateOperationsInput = {
   decrement?: number
   multiply?: number
   divide?: number
+}
+
+export type NullableDateTimeFieldUpdateOperationsInput = {
+  set?: Date | string | null
 }
 
 export type PlaceCreateNestedOneWithoutImagesInput = {
@@ -1209,6 +1285,9 @@ export type PlaceCreateWithoutRegionInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   category: Prisma.CategoryCreateNestedOneWithoutPlacesInput
@@ -1247,6 +1326,9 @@ export type PlaceUncheckedCreateWithoutRegionInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   categoryId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1314,6 +1396,9 @@ export type PlaceScalarWhereInput = {
   estActif?: Prisma.BoolFilter<"Place"> | boolean
   sourceExterneId?: Prisma.StringNullableFilter<"Place"> | string | null
   sourceExterne?: Prisma.StringNullableFilter<"Place"> | string | null
+  wikidataId?: Prisma.StringNullableFilter<"Place"> | string | null
+  imageDerniereTentative?: Prisma.DateTimeNullableFilter<"Place"> | Date | string | null
+  imageNombreTentatives?: Prisma.IntFilter<"Place"> | number
   regionId?: Prisma.IntFilter<"Place"> | number
   categoryId?: Prisma.IntFilter<"Place"> | number
   createdAt?: Prisma.DateTimeFilter<"Place"> | Date | string
@@ -1346,6 +1431,9 @@ export type PlaceCreateWithoutCategoryInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   region: Prisma.RegionCreateNestedOneWithoutPlacesInput
@@ -1384,6 +1472,9 @@ export type PlaceUncheckedCreateWithoutCategoryInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   regionId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1447,6 +1538,9 @@ export type PlaceCreateWithoutImagesInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   region: Prisma.RegionCreateNestedOneWithoutPlacesInput
@@ -1485,6 +1579,9 @@ export type PlaceUncheckedCreateWithoutImagesInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   regionId: number
   categoryId: number
   createdAt?: Date | string
@@ -1538,6 +1635,9 @@ export type PlaceUpdateWithoutImagesInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   region?: Prisma.RegionUpdateOneRequiredWithoutPlacesNestedInput
@@ -1576,6 +1676,9 @@ export type PlaceUncheckedUpdateWithoutImagesInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   regionId?: Prisma.IntFieldUpdateOperationsInput | number
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1613,6 +1716,9 @@ export type PlaceCreateWithoutLinksInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   region: Prisma.RegionCreateNestedOneWithoutPlacesInput
@@ -1651,6 +1757,9 @@ export type PlaceUncheckedCreateWithoutLinksInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   regionId: number
   categoryId: number
   createdAt?: Date | string
@@ -1704,6 +1813,9 @@ export type PlaceUpdateWithoutLinksInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   region?: Prisma.RegionUpdateOneRequiredWithoutPlacesNestedInput
@@ -1742,6 +1854,9 @@ export type PlaceUncheckedUpdateWithoutLinksInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   regionId?: Prisma.IntFieldUpdateOperationsInput | number
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1779,6 +1894,9 @@ export type PlaceCreateWithoutPlaceActivitiesInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   region: Prisma.RegionCreateNestedOneWithoutPlacesInput
@@ -1817,6 +1935,9 @@ export type PlaceUncheckedCreateWithoutPlaceActivitiesInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   regionId: number
   categoryId: number
   createdAt?: Date | string
@@ -1870,6 +1991,9 @@ export type PlaceUpdateWithoutPlaceActivitiesInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   region?: Prisma.RegionUpdateOneRequiredWithoutPlacesNestedInput
@@ -1908,6 +2032,9 @@ export type PlaceUncheckedUpdateWithoutPlaceActivitiesInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   regionId?: Prisma.IntFieldUpdateOperationsInput | number
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1945,6 +2072,9 @@ export type PlaceCreateWithoutWeatherForecastsInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   region: Prisma.RegionCreateNestedOneWithoutPlacesInput
@@ -1983,6 +2113,9 @@ export type PlaceUncheckedCreateWithoutWeatherForecastsInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   regionId: number
   categoryId: number
   createdAt?: Date | string
@@ -2036,6 +2169,9 @@ export type PlaceUpdateWithoutWeatherForecastsInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   region?: Prisma.RegionUpdateOneRequiredWithoutPlacesNestedInput
@@ -2074,6 +2210,9 @@ export type PlaceUncheckedUpdateWithoutWeatherForecastsInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   regionId?: Prisma.IntFieldUpdateOperationsInput | number
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2111,6 +2250,9 @@ export type PlaceCreateWithoutFavoritesInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   region: Prisma.RegionCreateNestedOneWithoutPlacesInput
@@ -2149,6 +2291,9 @@ export type PlaceUncheckedCreateWithoutFavoritesInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   regionId: number
   categoryId: number
   createdAt?: Date | string
@@ -2202,6 +2347,9 @@ export type PlaceUpdateWithoutFavoritesInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   region?: Prisma.RegionUpdateOneRequiredWithoutPlacesNestedInput
@@ -2240,6 +2388,9 @@ export type PlaceUncheckedUpdateWithoutFavoritesInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   regionId?: Prisma.IntFieldUpdateOperationsInput | number
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2277,6 +2428,9 @@ export type PlaceCreateWithoutRecentlyViewedInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   region: Prisma.RegionCreateNestedOneWithoutPlacesInput
@@ -2315,6 +2469,9 @@ export type PlaceUncheckedCreateWithoutRecentlyViewedInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   regionId: number
   categoryId: number
   createdAt?: Date | string
@@ -2368,6 +2525,9 @@ export type PlaceUpdateWithoutRecentlyViewedInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   region?: Prisma.RegionUpdateOneRequiredWithoutPlacesNestedInput
@@ -2406,6 +2566,9 @@ export type PlaceUncheckedUpdateWithoutRecentlyViewedInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   regionId?: Prisma.IntFieldUpdateOperationsInput | number
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2444,6 +2607,9 @@ export type PlaceCreateManyRegionInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   categoryId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2475,6 +2641,9 @@ export type PlaceUpdateWithoutRegionInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.CategoryUpdateOneRequiredWithoutPlacesNestedInput
@@ -2513,6 +2682,9 @@ export type PlaceUncheckedUpdateWithoutRegionInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2551,6 +2723,9 @@ export type PlaceUncheckedUpdateManyWithoutRegionInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2583,6 +2758,9 @@ export type PlaceCreateManyCategoryInput = {
   estActif?: boolean
   sourceExterneId?: string | null
   sourceExterne?: string | null
+  wikidataId?: string | null
+  imageDerniereTentative?: Date | string | null
+  imageNombreTentatives?: number
   regionId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2614,6 +2792,9 @@ export type PlaceUpdateWithoutCategoryInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   region?: Prisma.RegionUpdateOneRequiredWithoutPlacesNestedInput
@@ -2652,6 +2833,9 @@ export type PlaceUncheckedUpdateWithoutCategoryInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   regionId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2690,6 +2874,9 @@ export type PlaceUncheckedUpdateManyWithoutCategoryInput = {
   estActif?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sourceExterneId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceExterne?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wikidataId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imageDerniereTentative?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  imageNombreTentatives?: Prisma.IntFieldUpdateOperationsInput | number
   regionId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2798,6 +2985,9 @@ export type PlaceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   estActif?: boolean
   sourceExterneId?: boolean
   sourceExterne?: boolean
+  wikidataId?: boolean
+  imageDerniereTentative?: boolean
+  imageNombreTentatives?: boolean
   regionId?: boolean
   categoryId?: boolean
   createdAt?: boolean
@@ -2840,6 +3030,9 @@ export type PlaceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   estActif?: boolean
   sourceExterneId?: boolean
   sourceExterne?: boolean
+  wikidataId?: boolean
+  imageDerniereTentative?: boolean
+  imageNombreTentatives?: boolean
   regionId?: boolean
   categoryId?: boolean
   createdAt?: boolean
@@ -2875,6 +3068,9 @@ export type PlaceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   estActif?: boolean
   sourceExterneId?: boolean
   sourceExterne?: boolean
+  wikidataId?: boolean
+  imageDerniereTentative?: boolean
+  imageNombreTentatives?: boolean
   regionId?: boolean
   categoryId?: boolean
   createdAt?: boolean
@@ -2910,13 +3106,16 @@ export type PlaceSelectScalar = {
   estActif?: boolean
   sourceExterneId?: boolean
   sourceExterne?: boolean
+  wikidataId?: boolean
+  imageDerniereTentative?: boolean
+  imageNombreTentatives?: boolean
   regionId?: boolean
   categoryId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type PlaceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "nom" | "slug" | "resume" | "description" | "adresse" | "ville" | "codePostal" | "latitude" | "longitude" | "telephone" | "email" | "siteWeb" | "thumbnailUrl" | "horaire" | "prix" | "accessibilite" | "stationnement" | "tempsVisite" | "estGratuit" | "note" | "nombreAvis" | "estVedette" | "estActif" | "sourceExterneId" | "sourceExterne" | "regionId" | "categoryId" | "createdAt" | "updatedAt", ExtArgs["result"]["place"]>
+export type PlaceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "nom" | "slug" | "resume" | "description" | "adresse" | "ville" | "codePostal" | "latitude" | "longitude" | "telephone" | "email" | "siteWeb" | "thumbnailUrl" | "horaire" | "prix" | "accessibilite" | "stationnement" | "tempsVisite" | "estGratuit" | "note" | "nombreAvis" | "estVedette" | "estActif" | "sourceExterneId" | "sourceExterne" | "wikidataId" | "imageDerniereTentative" | "imageNombreTentatives" | "regionId" | "categoryId" | "createdAt" | "updatedAt", ExtArgs["result"]["place"]>
 export type PlaceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   region?: boolean | Prisma.RegionDefaultArgs<ExtArgs>
   category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
@@ -2976,6 +3175,9 @@ export type $PlacePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     estActif: boolean
     sourceExterneId: string | null
     sourceExterne: string | null
+    wikidataId: string | null
+    imageDerniereTentative: Date | null
+    imageNombreTentatives: number
     regionId: number
     categoryId: number
     createdAt: Date
@@ -3437,6 +3639,9 @@ export interface PlaceFieldRefs {
   readonly estActif: Prisma.FieldRef<"Place", 'Boolean'>
   readonly sourceExterneId: Prisma.FieldRef<"Place", 'String'>
   readonly sourceExterne: Prisma.FieldRef<"Place", 'String'>
+  readonly wikidataId: Prisma.FieldRef<"Place", 'String'>
+  readonly imageDerniereTentative: Prisma.FieldRef<"Place", 'DateTime'>
+  readonly imageNombreTentatives: Prisma.FieldRef<"Place", 'Int'>
   readonly regionId: Prisma.FieldRef<"Place", 'Int'>
   readonly categoryId: Prisma.FieldRef<"Place", 'Int'>
   readonly createdAt: Prisma.FieldRef<"Place", 'DateTime'>

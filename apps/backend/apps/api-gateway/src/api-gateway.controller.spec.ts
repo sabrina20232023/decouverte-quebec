@@ -3,6 +3,16 @@ import { firstValueFrom, of } from 'rxjs';
 
 import { ApiGatewayController } from './api-gateway.controller';
 
+// @nestjs/passport est publie en ESM : Jest ne sait pas le charger.
+// Le garde JWT n'est pas l'objet de ces tests, on le remplace.
+jest.mock('./auth/jwt-auth.guard', () => ({
+    JwtAuthGuard: class {
+        canActivate(): boolean {
+            return true;
+        }
+    },
+}));
+
 describe('ApiGatewayController', () => {
     let controller: ApiGatewayController;
 
@@ -54,6 +64,18 @@ describe('ApiGatewayController', () => {
                             'WEATHER_SERVICE',
                         useValue:
                             weatherClient,
+                    },
+                    {
+                        provide: 'FAVORITES_SERVICE',
+                        useValue: { send: jest.fn() },
+                    },
+                    {
+                        provide: 'USERS_SERVICE',
+                        useValue: { send: jest.fn() },
+                    },
+                    {
+                        provide: 'AUTH_SERVICE',
+                        useValue: { send: jest.fn() },
                     },
                 ],
             }).compile();

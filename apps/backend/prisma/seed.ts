@@ -71,11 +71,11 @@ type PlaceSeed = {
 };
 
 async function seedProvinces() {
-    console.log('?? Création des provinces...');
+    console.log('?? CrÃ©ation des provinces...');
 
     const provinces = [
         {
-            nom: 'Québec',
+            nom: 'QuÃ©bec',
             code: 'QC',
             slug: 'quebec',
             description:
@@ -93,7 +93,7 @@ async function seedProvinces() {
             code: 'NB',
             slug: 'nouveau-brunswick',
             description:
-                'Province maritime bilingue connue pour ses côtes, ses forêts et la baie de Fundy.',
+                'Province maritime bilingue connue pour ses cÃ´tes, ses forÃªts et la baie de Fundy.',
         },
     ];
 
@@ -117,13 +117,13 @@ async function seedProvinces() {
 }
 
 async function seedRegions() {
-    console.log('??? Création des régions...');
+    console.log('??? CrÃ©ation des rÃ©gions...');
 
     /*
-     * Les 17 régions administratives officielles du Québec,
-     * plus deux régions déjà utilisées hors Québec (Est de
+     * Les 17 rÃ©gions administratives officielles du QuÃ©bec,
+     * plus deux rÃ©gions dÃ©jÃ  utilisÃ©es hors QuÃ©bec (Est de
      * l'Ontario, Nord-Ouest du Nouveau-Brunswick) pour les
-     * lieux déjà seedés dans ces provinces.
+     * lieux dÃ©jÃ  seedÃ©s dans ces provinces.
      */
     const regions = [
         {
@@ -131,133 +131,133 @@ async function seedRegions() {
             slug: 'bas-saint-laurent',
             provinceCode: 'QC',
             description:
-                'Région riveraine du Saint-Laurent réputée pour ses paysages côtiers et ses villages maritimes.',
+                'RÃ©gion riveraine du Saint-Laurent rÃ©putÃ©e pour ses paysages cÃ´tiers et ses villages maritimes.',
         },
         {
-            nom: 'Saguenay–Lac-Saint-Jean',
+            nom: 'Saguenayâ€“Lac-Saint-Jean',
             slug: 'saguenay-lac-saint-jean',
             provinceCode: 'QC',
             description:
-                'Région autour du fjord du Saguenay et du lac Saint-Jean, connue pour ses grands espaces naturels.',
+                'RÃ©gion autour du fjord du Saguenay et du lac Saint-Jean, connue pour ses grands espaces naturels.',
         },
         {
             nom: 'Capitale-Nationale',
             slug: 'capitale-nationale',
             provinceCode: 'QC',
             description:
-                'Région comprenant Québec, Charlevoix et plusieurs destinations naturelles et historiques.',
+                'RÃ©gion comprenant QuÃ©bec, Charlevoix et plusieurs destinations naturelles et historiques.',
         },
         {
             nom: 'Mauricie',
             slug: 'mauricie',
             provinceCode: 'QC',
             description:
-                'Région de lacs, de forêts et de grands espaces située entre Montréal et Québec.',
+                'RÃ©gion de lacs, de forÃªts et de grands espaces situÃ©e entre MontrÃ©al et QuÃ©bec.',
         },
         {
             nom: 'Estrie',
             slug: 'estrie',
             provinceCode: 'QC',
             description:
-                'Région vallonnée des Cantons-de-l’Est, reconnue pour ses lacs, ses vignobles et ses stations de ski.',
+                'RÃ©gion vallonnÃ©e des Cantons-de-lâ€™Est, reconnue pour ses lacs, ses vignobles et ses stations de ski.',
         },
         {
-            nom: 'Montréal',
+            nom: 'MontrÃ©al',
             slug: 'montreal',
             provinceCode: 'QC',
             description:
-                'Grande région urbaine reconnue pour sa culture, sa gastronomie et ses festivals.',
+                'Grande rÃ©gion urbaine reconnue pour sa culture, sa gastronomie et ses festivals.',
         },
         {
             nom: 'Outaouais',
             slug: 'outaouais',
             provinceCode: 'QC',
             description:
-                'Région de l’ouest du Québec comprenant Gatineau et de nombreux espaces naturels.',
+                'RÃ©gion de lâ€™ouest du QuÃ©bec comprenant Gatineau et de nombreux espaces naturels.',
         },
         {
-            nom: 'Abitibi-Témiscamingue',
+            nom: 'Abitibi-TÃ©miscamingue',
             slug: 'abitibi-temiscamingue',
             provinceCode: 'QC',
             description:
-                'Région minière et forestière du nord-ouest québécois, riche en lacs et en histoire minière.',
+                'RÃ©gion miniÃ¨re et forestiÃ¨re du nord-ouest quÃ©bÃ©cois, riche en lacs et en histoire miniÃ¨re.',
         },
         {
-            nom: 'Côte-Nord',
+            nom: 'CÃ´te-Nord',
             slug: 'cote-nord',
             provinceCode: 'QC',
             description:
-                'Vaste région nordique le long du fleuve Saint-Laurent, reconnue pour ses paysages sauvages.',
+                'Vaste rÃ©gion nordique le long du fleuve Saint-Laurent, reconnue pour ses paysages sauvages.',
         },
         {
-            nom: 'Nord-du-Québec',
+            nom: 'Nord-du-QuÃ©bec',
             slug: 'nord-du-quebec',
             provinceCode: 'QC',
             description:
-                'Immense territoire nordique couvrant une grande partie du Québec, peu densément peuplé.',
+                'Immense territoire nordique couvrant une grande partie du QuÃ©bec, peu densÃ©ment peuplÃ©.',
         },
         {
-            nom: 'Gaspésie–Îles-de-la-Madeleine',
+            nom: 'GaspÃ©sieâ€“ÃŽles-de-la-Madeleine',
             slug: 'gaspesie-iles-de-la-madeleine',
             provinceCode: 'QC',
             description:
-                'Région péninsulaire reconnue pour ses paysages maritimes, ses falaises et le rocher Percé.',
+                'RÃ©gion pÃ©ninsulaire reconnue pour ses paysages maritimes, ses falaises et le rocher PercÃ©.',
         },
         {
-            nom: 'Chaudière-Appalaches',
+            nom: 'ChaudiÃ¨re-Appalaches',
             slug: 'chaudiere-appalaches',
             provinceCode: 'QC',
             description:
-                'Région située sur la rive sud du fleuve Saint-Laurent, face à Québec.',
+                'RÃ©gion situÃ©e sur la rive sud du fleuve Saint-Laurent, face Ã  QuÃ©bec.',
         },
         {
             nom: 'Laval',
             slug: 'laval',
             provinceCode: 'QC',
             description:
-                'Région insulaire au nord de Montréal, entre la rivière des Mille Îles et la rivière des Prairies.',
+                'RÃ©gion insulaire au nord de MontrÃ©al, entre la riviÃ¨re des Mille ÃŽles et la riviÃ¨re des Prairies.',
         },
         {
-            nom: 'Lanaudière',
+            nom: 'LanaudiÃ¨re',
             slug: 'lanaudiere',
             provinceCode: 'QC',
             description:
-                'Région au nord de Montréal, mêlant zones agricoles, forêts et attraits récréotouristiques.',
+                'RÃ©gion au nord de MontrÃ©al, mÃªlant zones agricoles, forÃªts et attraits rÃ©crÃ©otouristiques.',
         },
         {
             nom: 'Laurentides',
             slug: 'laurentides',
             provinceCode: 'QC',
             description:
-                'Région de montagnes et de lacs au nord de Montréal, reconnue pour le ski et le plein air.',
+                'RÃ©gion de montagnes et de lacs au nord de MontrÃ©al, reconnue pour le ski et le plein air.',
         },
         {
-            nom: 'Montérégie',
+            nom: 'MontÃ©rÃ©gie',
             slug: 'monteregie',
             provinceCode: 'QC',
             description:
-                'Région agricole au sud de Montréal, bordée par le fleuve Saint-Laurent et la frontière américaine.',
+                'RÃ©gion agricole au sud de MontrÃ©al, bordÃ©e par le fleuve Saint-Laurent et la frontiÃ¨re amÃ©ricaine.',
         },
         {
-            nom: 'Centre-du-Québec',
+            nom: 'Centre-du-QuÃ©bec',
             slug: 'centre-du-quebec',
             provinceCode: 'QC',
             description:
-                'Région centrale du Québec, entre Montréal et Québec, à vocation agricole et industrielle.',
+                'RÃ©gion centrale du QuÃ©bec, entre MontrÃ©al et QuÃ©bec, Ã  vocation agricole et industrielle.',
         },
         {
-            nom: 'Est de l’Ontario',
+            nom: 'Est de lâ€™Ontario',
             slug: 'est-ontario',
             provinceCode: 'ON',
             description:
-                'Région comprenant Ottawa et plusieurs destinations situées près de la frontière québécoise.',
+                'RÃ©gion comprenant Ottawa et plusieurs destinations situÃ©es prÃ¨s de la frontiÃ¨re quÃ©bÃ©coise.',
         },
         {
             nom: 'Nord-Ouest du Nouveau-Brunswick',
             slug: 'nord-ouest-nouveau-brunswick',
             provinceCode: 'NB',
             description:
-                'Région francophone comprenant Edmundston et la vallée du fleuve Saint-Jean.',
+                'RÃ©gion francophone comprenant Edmundston et la vallÃ©e du fleuve Saint-Jean.',
         },
     ];
 
@@ -292,42 +292,42 @@ async function seedRegions() {
 }
 
 async function seedCategories() {
-    console.log('??? Création des catégories...');
+    console.log('??? CrÃ©ation des catÃ©gories...');
 
     const categories = [
         {
             nom: 'Parc national',
             slug: 'parc-national',
             description:
-                'Parcs et territoires naturels protégés accessibles aux visiteurs.',
+                'Parcs et territoires naturels protÃ©gÃ©s accessibles aux visiteurs.',
             icone: 'trees',
         },
         {
             nom: 'Site historique',
             slug: 'site-historique',
             description:
-                'Lieux associés à l’histoire et au patrimoine du Canada.',
+                'Lieux associÃ©s Ã  lâ€™histoire et au patrimoine du Canada.',
             icone: 'landmark',
         },
         {
-            nom: 'Musée',
+            nom: 'MusÃ©e',
             slug: 'musee',
             description:
-                'Musées, centres d’interprétation et institutions culturelles.',
+                'MusÃ©es, centres dâ€™interprÃ©tation et institutions culturelles.',
             icone: 'museum',
         },
         {
             nom: 'Chute et cascade',
             slug: 'chute-cascade',
             description:
-                'Chutes, cascades et sites naturels aménagés près de cours d’eau.',
+                'Chutes, cascades et sites naturels amÃ©nagÃ©s prÃ¨s de cours dâ€™eau.',
             icone: 'waves',
         },
         {
             nom: 'Point de vue',
             slug: 'point-de-vue',
             description:
-                'Belvédères et endroits offrant une vue panoramique.',
+                'BelvÃ©dÃ¨res et endroits offrant une vue panoramique.',
             icone: 'binoculars',
         },
         {
@@ -359,13 +359,13 @@ async function seedCategories() {
 }
 
 async function seedActivities() {
-    console.log('?? Création des activités...');
+    console.log('?? CrÃ©ation des activitÃ©s...');
 
     const activities = [
         {
-            nom: 'Randonnée',
+            nom: 'RandonnÃ©e',
             slug: 'randonnee',
-            description: 'Marche sur des sentiers naturels ou aménagés.',
+            description: 'Marche sur des sentiers naturels ou amÃ©nagÃ©s.',
             icone: 'footprints',
         },
         {
@@ -377,19 +377,19 @@ async function seedActivities() {
         {
             nom: 'Pique-nique',
             slug: 'pique-nique',
-            description: 'Espaces permettant de prendre un repas à l’extérieur.',
+            description: 'Espaces permettant de prendre un repas Ã  lâ€™extÃ©rieur.',
             icone: 'sandwich',
         },
         {
-            nom: 'Visite guidée',
+            nom: 'Visite guidÃ©e',
             slug: 'visite-guidee',
-            description: 'Découverte d’un lieu accompagnée par un guide.',
+            description: 'DÃ©couverte dâ€™un lieu accompagnÃ©e par un guide.',
             icone: 'users',
         },
         {
             nom: 'Cyclisme',
             slug: 'cyclisme',
-            description: 'Circuits et pistes accessibles à vélo.',
+            description: 'Circuits et pistes accessibles Ã  vÃ©lo.',
             icone: 'bike',
         },
         {
@@ -399,39 +399,39 @@ async function seedActivities() {
             icone: 'bird',
         },
         {
-            nom: 'Activité familiale',
+            nom: 'ActivitÃ© familiale',
             slug: 'activite-familiale',
-            description: 'Activité convenant aux enfants et aux familles.',
+            description: 'ActivitÃ© convenant aux enfants et aux familles.',
             icone: 'family',
         },
         {
             nom: 'Kayak',
             slug: 'kayak',
-            description: 'Activité nautique en kayak ou en embarcation légère.',
+            description: 'ActivitÃ© nautique en kayak ou en embarcation lÃ©gÃ¨re.',
             icone: 'ship-wheel',
         },
         {
             nom: 'Baignade',
             slug: 'baignade',
-            description: 'Baignade en lac, en rivière ou dans un plan d’eau aménagé.',
+            description: 'Baignade en lac, en riviÃ¨re ou dans un plan dâ€™eau amÃ©nagÃ©.',
             icone: 'waves',
         },
         {
             nom: 'Ski',
             slug: 'ski',
-            description: 'Ski alpin, ski de fond ou planche à neige.',
+            description: 'Ski alpin, ski de fond ou planche Ã  neige.',
             icone: 'snowflake',
         },
         {
             nom: 'Camping',
             slug: 'camping',
-            description: 'Hébergement de plein air en tente, en camping-car ou en refuge.',
+            description: 'HÃ©bergement de plein air en tente, en camping-car ou en refuge.',
             icone: 'tent',
         },
         {
             nom: 'Bateau',
             slug: 'bateau',
-            description: 'Navigation de plaisance, croisière ou excursion en bateau.',
+            description: 'Navigation de plaisance, croisiÃ¨re ou excursion en bateau.',
             icone: 'sailboat',
         },
     ];
@@ -460,11 +460,11 @@ const places: PlaceSeed[] = [
         nom: 'Chute Montmorency',
         slug: 'chute-montmorency',
         resume:
-            'Une chute spectaculaire située à quelques minutes du centre-ville de Québec.',
+            'Une chute spectaculaire situÃ©e Ã  quelques minutes du centre-ville de QuÃ©bec.',
         description:
-            'Le parc de la Chute-Montmorency permet d’observer une chute impressionnante depuis plusieurs belvédères, un pont suspendu et différents sentiers.',
+            'Le parc de la Chute-Montmorency permet dâ€™observer une chute impressionnante depuis plusieurs belvÃ©dÃ¨res, un pont suspendu et diffÃ©rents sentiers.',
         adresse: '5300 boulevard Sainte-Anne',
-        ville: 'Québec',
+        ville: 'QuÃ©bec',
         codePostal: 'G1C 0M3',
         latitude: 46.8908,
         longitude: -71.1474,
@@ -472,11 +472,11 @@ const places: PlaceSeed[] = [
         thumbnailUrl:
             'https://images.unsplash.com/photo-1519832979-6fa011b87667?auto=format&fit=crop&w=900&q=80',
         horaire: 'Variable selon la saison',
-        prix: 'Accès au site payant; certains services sont offerts en supplément.',
+        prix: 'AccÃ¨s au site payant; certains services sont offerts en supplÃ©ment.',
         accessibilite:
-            'Plusieurs secteurs et belvédères sont accessibles aux personnes à mobilité réduite.',
+            'Plusieurs secteurs et belvÃ©dÃ¨res sont accessibles aux personnes Ã  mobilitÃ© rÃ©duite.',
         stationnement: 'Stationnement payant sur place.',
-        tempsVisite: '2 à 4 heures',
+        tempsVisite: '2 Ã  4 heures',
         estGratuit: false,
         note: 4.7,
         nombreAvis: 12500,
@@ -502,7 +502,7 @@ const places: PlaceSeed[] = [
             {
                 url: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1400&q=80',
                 titre: 'Paysage naturel',
-                altText: 'Paysage naturel près d’une chute',
+                altText: 'Paysage naturel prÃ¨s dâ€™une chute',
                 ordre: 2,
                 estImagePrincipale: false,
                 source: 'Unsplash',
@@ -518,25 +518,25 @@ const places: PlaceSeed[] = [
         ],
     },
     {
-        nom: 'Vieux-Québec',
+        nom: 'Vieux-QuÃ©bec',
         slug: 'vieux-quebec',
         resume:
-            'Quartier historique fortifié inscrit au patrimoine mondial de l’UNESCO.',
+            'Quartier historique fortifiÃ© inscrit au patrimoine mondial de lâ€™UNESCO.',
         description:
-            'Le Vieux-Québec rassemble des rues historiques, des fortifications, des places publiques, des boutiques et plusieurs monuments emblématiques.',
-        ville: 'Québec',
+            'Le Vieux-QuÃ©bec rassemble des rues historiques, des fortifications, des places publiques, des boutiques et plusieurs monuments emblÃ©matiques.',
+        ville: 'QuÃ©bec',
         latitude: 46.8139,
         longitude: -71.208,
         siteWeb: 'https://www.quebec-cite.com/',
         thumbnailUrl:
             'https://images.unsplash.com/photo-1519178614-68673b201f36?auto=format&fit=crop&w=900&q=80',
-        horaire: 'Accessible toute l’année',
-        prix: 'Accès gratuit au quartier; certaines attractions sont payantes.',
+        horaire: 'Accessible toute lâ€™annÃ©e',
+        prix: 'AccÃ¨s gratuit au quartier; certaines attractions sont payantes.',
         accessibilite:
             'Plusieurs rues sont accessibles, mais certains secteurs comportent des pentes et des escaliers.',
         stationnement:
-            'Stationnements municipaux payants disponibles à proximité.',
-        tempsVisite: 'Une demi-journée à une journée',
+            'Stationnements municipaux payants disponibles Ã  proximitÃ©.',
+        tempsVisite: 'Une demi-journÃ©e Ã  une journÃ©e',
         estGratuit: true,
         note: 4.8,
         nombreAvis: 18000,
@@ -552,8 +552,8 @@ const places: PlaceSeed[] = [
         images: [
             {
                 url: 'https://images.unsplash.com/photo-1519178614-68673b201f36?auto=format&fit=crop&w=1400&q=80',
-                titre: 'Vieux-Québec',
-                altText: 'Architecture historique du Vieux-Québec',
+                titre: 'Vieux-QuÃ©bec',
+                altText: 'Architecture historique du Vieux-QuÃ©bec',
                 ordre: 1,
                 estImagePrincipale: true,
                 source: 'Unsplash',
@@ -561,7 +561,7 @@ const places: PlaceSeed[] = [
         ],
         links: [
             {
-                titre: 'Québec cité',
+                titre: 'QuÃ©bec citÃ©',
                 url: 'https://www.quebec-cite.com/',
                 type: PlaceLinkType.OFFICIAL,
                 ordre: 1,
@@ -572,9 +572,9 @@ const places: PlaceSeed[] = [
         nom: 'Parc national de la Mauricie',
         slug: 'parc-national-mauricie',
         resume:
-            'Un vaste territoire naturel composé de forêts, de lacs et de sentiers.',
+            'Un vaste territoire naturel composÃ© de forÃªts, de lacs et de sentiers.',
         description:
-            'Le parc national de la Mauricie propose de nombreuses activités de plein air, notamment la randonnée, le kayak, le camping et l’observation de la faune.',
+            'Le parc national de la Mauricie propose de nombreuses activitÃ©s de plein air, notamment la randonnÃ©e, le kayak, le camping et lâ€™observation de la faune.',
         ville: 'Saint-Mathieu-du-Parc',
         latitude: 46.7996,
         longitude: -72.9675,
@@ -583,11 +583,11 @@ const places: PlaceSeed[] = [
         thumbnailUrl:
             'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=900&q=80',
         horaire: 'Variable selon la saison',
-        prix: 'Droits d’entrée applicables.',
+        prix: 'Droits dâ€™entrÃ©e applicables.',
         accessibilite:
-            'Certains bâtiments, belvédères et secteurs sont accessibles.',
+            'Certains bÃ¢timents, belvÃ©dÃ¨res et secteurs sont accessibles.',
         stationnement: 'Stationnements disponibles dans plusieurs secteurs.',
-        tempsVisite: 'Une journée ou plus',
+        tempsVisite: 'Une journÃ©e ou plus',
         estGratuit: false,
         note: 4.8,
         nombreAvis: 2400,
@@ -606,7 +606,7 @@ const places: PlaceSeed[] = [
             {
                 url: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1400&q=80',
                 titre: 'Parc national de la Mauricie',
-                altText: 'Forêt et lac dans un parc national',
+                altText: 'ForÃªt et lac dans un parc national',
                 ordre: 1,
                 estImagePrincipale: true,
                 source: 'Unsplash',
@@ -622,12 +622,12 @@ const places: PlaceSeed[] = [
         ],
     },
     {
-        nom: 'Musée canadien de l’histoire',
+        nom: 'MusÃ©e canadien de lâ€™histoire',
         slug: 'musee-canadien-histoire',
         resume:
-            'Un musée consacré à l’histoire humaine et culturelle du Canada.',
+            'Un musÃ©e consacrÃ© Ã  lâ€™histoire humaine et culturelle du Canada.',
         description:
-            'Situé à Gatineau, le musée présente des expositions permanentes et temporaires sur l’histoire, les peuples et les cultures du Canada.',
+            'SituÃ© Ã  Gatineau, le musÃ©e prÃ©sente des expositions permanentes et temporaires sur lâ€™histoire, les peuples et les cultures du Canada.',
         adresse: '100 rue Laurier',
         ville: 'Gatineau',
         codePostal: 'K1A 0M8',
@@ -636,11 +636,11 @@ const places: PlaceSeed[] = [
         siteWeb: 'https://www.museedelhistoire.ca/',
         thumbnailUrl:
             'https://images.unsplash.com/photo-1561214115-f2f134cc4912?auto=format&fit=crop&w=900&q=80',
-        horaire: 'Horaire variable selon la journée et la saison',
-        prix: 'Billet d’entrée requis.',
-        accessibilite: 'Bâtiment accessible aux personnes à mobilité réduite.',
+        horaire: 'Horaire variable selon la journÃ©e et la saison',
+        prix: 'Billet dâ€™entrÃ©e requis.',
+        accessibilite: 'BÃ¢timent accessible aux personnes Ã  mobilitÃ© rÃ©duite.',
         stationnement: 'Stationnement payant disponible.',
-        tempsVisite: '3 à 5 heures',
+        tempsVisite: '3 Ã  5 heures',
         estGratuit: false,
         note: 4.6,
         nombreAvis: 9200,
@@ -656,8 +656,8 @@ const places: PlaceSeed[] = [
         images: [
             {
                 url: 'https://images.unsplash.com/photo-1561214115-f2f134cc4912?auto=format&fit=crop&w=1400&q=80',
-                titre: 'Musée',
-                altText: 'Intérieur d’un musée',
+                titre: 'MusÃ©e',
+                altText: 'IntÃ©rieur dâ€™un musÃ©e',
                 ordre: 1,
                 estImagePrincipale: true,
                 source: 'Unsplash',
@@ -673,22 +673,22 @@ const places: PlaceSeed[] = [
         ],
     },
     {
-        nom: 'Terrasse du Chevalier-De Lévis',
+        nom: 'Terrasse du Chevalier-De LÃ©vis',
         slug: 'terrasse-chevalier-de-levis',
         resume:
-            'Un belvédère offrant une vue panoramique sur Québec et le fleuve Saint-Laurent.',
+            'Un belvÃ©dÃ¨re offrant une vue panoramique sur QuÃ©bec et le fleuve Saint-Laurent.',
         description:
-            'Située dans le Vieux-Lévis, la terrasse permet d’admirer le Château Frontenac, le cap Diamant et le fleuve Saint-Laurent.',
+            'SituÃ©e dans le Vieux-LÃ©vis, la terrasse permet dâ€™admirer le ChÃ¢teau Frontenac, le cap Diamant et le fleuve Saint-Laurent.',
         adresse: '5 rue William-Tremblay',
-        ville: 'Lévis',
+        ville: 'LÃ©vis',
         latitude: 46.8072,
         longitude: -71.1855,
         thumbnailUrl:
             'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?auto=format&fit=crop&w=900&q=80',
-        horaire: 'Accessible toute l’année',
+        horaire: 'Accessible toute lâ€™annÃ©e',
         prix: 'Gratuit',
         stationnement: 'Stationnement disponible dans les rues avoisinantes.',
-        tempsVisite: '30 minutes à 1 heure',
+        tempsVisite: '30 minutes Ã  1 heure',
         estGratuit: true,
         note: 4.7,
         nombreAvis: 1300,
@@ -700,8 +700,8 @@ const places: PlaceSeed[] = [
         images: [
             {
                 url: 'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?auto=format&fit=crop&w=1400&q=80',
-                titre: 'Belvédère',
-                altText: 'Vue panoramique depuis un belvédère',
+                titre: 'BelvÃ©dÃ¨re',
+                altText: 'Vue panoramique depuis un belvÃ©dÃ¨re',
                 ordre: 1,
                 estImagePrincipale: true,
                 source: 'Unsplash',
@@ -713,9 +713,9 @@ const places: PlaceSeed[] = [
         nom: 'Canal Rideau',
         slug: 'canal-rideau',
         resume:
-            'Un canal historique traversant le centre-ville d’Ottawa.',
+            'Un canal historique traversant le centre-ville dâ€™Ottawa.',
         description:
-            'Le canal Rideau est un site historique national utilisé pour les promenades et les activités nautiques en été, ainsi que pour le patinage en hiver.',
+            'Le canal Rideau est un site historique national utilisÃ© pour les promenades et les activitÃ©s nautiques en Ã©tÃ©, ainsi que pour le patinage en hiver.',
         ville: 'Ottawa',
         latitude: 45.4215,
         longitude: -75.6972,
@@ -723,10 +723,10 @@ const places: PlaceSeed[] = [
             'https://parks.canada.ca/lhn-nhs/on/rideau',
         thumbnailUrl:
             'https://images.unsplash.com/photo-1516528387618-afa90b13e000?auto=format&fit=crop&w=900&q=80',
-        horaire: 'Accessible toute l’année',
-        prix: 'Accès général gratuit; certaines activités sont payantes.',
-        stationnement: 'Stationnements urbains payants à proximité.',
-        tempsVisite: '1 à 3 heures',
+        horaire: 'Accessible toute lâ€™annÃ©e',
+        prix: 'AccÃ¨s gÃ©nÃ©ral gratuit; certaines activitÃ©s sont payantes.',
+        stationnement: 'Stationnements urbains payants Ã  proximitÃ©.',
+        tempsVisite: '1 Ã  3 heures',
         estGratuit: true,
         note: 4.6,
         nombreAvis: 3500,
@@ -761,7 +761,7 @@ const places: PlaceSeed[] = [
 ];
 
 async function seedPlaces() {
-    console.log('?? Création des destinations...');
+    console.log('?? CrÃ©ation des destinations...');
 
     for (const placeData of places) {
         const province = await prisma.province.findUniqueOrThrow({
@@ -814,8 +814,8 @@ async function seedPlaces() {
         });
 
         /*
-         * Ces données dépendantes sont recréées afin que le seed
-         * puisse être relancé sans produire de doublons.
+         * Ces donnÃ©es dÃ©pendantes sont recrÃ©Ã©es afin que le seed
+         * puisse Ãªtre relancÃ© sans produire de doublons.
          */
         await prisma.placeActivity.deleteMany({
             where: {
@@ -845,7 +845,7 @@ async function seedPlaces() {
 
         if (activities.length !== activitySlugs.length) {
             throw new Error(
-                `Une activité est introuvable pour le lieu "${place.nom}".`,
+                `Une activitÃ© est introuvable pour le lieu "${place.nom}".`,
             );
         }
 
@@ -890,7 +890,7 @@ function dateUtcDansNombreDeJours(nombreDeJours: number): Date {
 }
 
 async function seedWeatherForecasts() {
-    console.log('??? Création de prévisions météo de démonstration...');
+    console.log('??? CrÃ©ation de prÃ©visions mÃ©tÃ©o de dÃ©monstration...');
 
     const placesMeteo = await prisma.place.findMany({
         where: {
@@ -919,7 +919,7 @@ async function seedWeatherForecasts() {
                     ventKmh: 14,
                     probabilitePrecipitation: 20,
                     condition: 'Clear',
-                    description: 'Ciel généralement dégagé',
+                    description: 'Ciel gÃ©nÃ©ralement dÃ©gagÃ©',
                     icone: '01d',
                     sourceApi: 'DONNEES_DEMONSTRATION',
                     fetchedAt: new Date(),
@@ -935,7 +935,7 @@ async function seedWeatherForecasts() {
                     ventKmh: 19,
                     probabilitePrecipitation: 60,
                     condition: 'Rain',
-                    description: 'Possibilité d’averses',
+                    description: 'PossibilitÃ© dâ€™averses',
                     icone: '10d',
                     sourceApi: 'DONNEES_DEMONSTRATION',
                     fetchedAt: new Date(),
@@ -947,7 +947,7 @@ async function seedWeatherForecasts() {
 }
 
 async function main() {
-    console.log('?? Début du peuplement de la base de données...');
+    console.log('?? DÃ©but du peuplement de la base de donnÃ©es...');
 
     await seedProvinces();
     await seedRegions();
@@ -977,15 +977,15 @@ async function main() {
     ]);
 
     console.log('');
-    console.log('? Peuplement terminé avec succès.');
+    console.log('? Peuplement terminÃ© avec succÃ¨s.');
     console.log(`   Provinces : ${provinces}`);
-    console.log(`   Régions : ${regions}`);
-    console.log(`   Catégories : ${categories}`);
-    console.log(`   Activités : ${activities}`);
+    console.log(`   RÃ©gions : ${regions}`);
+    console.log(`   CatÃ©gories : ${categories}`);
+    console.log(`   ActivitÃ©s : ${activities}`);
     console.log(`   Destinations : ${placesCount}`);
     console.log(`   Images : ${images}`);
     console.log(`   Liens : ${links}`);
-    console.log(`   Prévisions météo : ${forecasts}`);
+    console.log(`   PrÃ©visions mÃ©tÃ©o : ${forecasts}`);
 }
 
 main()

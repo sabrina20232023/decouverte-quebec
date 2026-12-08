@@ -17,6 +17,14 @@ export class RegionsServiceService {
                 nom: true,
                 slug: true,
                 description: true,
+                province: {
+                    select: {
+                        id: true,
+                        nom: true,
+                        code: true,
+                        slug: true,
+                    },
+                },
                 _count: {
                     select: {
                         places: {
@@ -73,6 +81,14 @@ export class RegionsServiceService {
                     nom: true,
                     slug: true,
                     description: true,
+                    province: {
+                        select: {
+                            id: true,
+                            nom: true,
+                            code: true,
+                            slug: true,
+                        },
+                    },
                     places: {
                         where: {
                             estActif: true,

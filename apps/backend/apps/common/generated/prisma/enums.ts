@@ -44,3 +44,14 @@ export const Theme = {
 } as const
 
 export type Theme = (typeof Theme)[keyof typeof Theme]
+
+
+export const ImageStatut = {
+  NON_EVALUEE: 'NON_EVALUEE',
+  A_VERIFIER: 'A_VERIFIER',
+  AUTO: 'AUTO',
+  VERIFIEE: 'VERIFIEE',
+  REJETEE: 'REJETEE'
+} as const
+
+export type ImageStatut = (typeof ImageStatut)[keyof typeof ImageStatut]
