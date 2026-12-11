@@ -1,6 +1,11 @@
 import Link from "next/link";
 
+import HeroSlideshow from "@/components/home/HeroSlideshow";
+import type { DiapositiveAccueil } from "@/components/home/HeroSlideshow";
+import ProvincesCarousel from "@/components/home/ProvincesCarousel";
+import type { ProvinceCarte } from "@/components/home/ProvincesCarousel";
 import PlaceCard from "@/components/places/PlaceCard";
+import { getImagePrincipale } from "@/lib/placeImages";
 import { getPlaces } from "@/lib/places";
 import { getRegions } from "@/lib/regions";
 
@@ -51,6 +56,65 @@ export default async function Home() {
             a.province.nom.localeCompare(b.province.nom, "fr"),
     );
 
+    // Une vraie photo par province : on prend le premier lieu (vedette en
+    // priorité) qui possède une image. Sans photo, la carte reste en dégradé.
+    const cartesProvinces: ProvinceCarte[] = await Promise.all(
+        provinces.map(async (resume) => {
+            let photo: ProvinceCarte["photo"] = null;
+
+            try {
+                for (const vedette of [true, false]) {
+                    const reponse = await getPlaces({
+                        province: resume.province.slug,
+                        estVedette: vedette ? true : undefined,
+                        limit: 12,
+                    });
+
+                    for (const lieu of reponse.data) {
+                        const image = getImagePrincipale(lieu);
+
+                        if (image) {
+                            photo = {
+                                url: image.url,
+                                alt: image.alt,
+                                lieu: lieu.nom,
+                            };
+                            break;
+                        }
+                    }
+
+                    if (photo) break;
+                }
+            } catch {
+                photo = null;
+            }
+
+            return {
+                slug: resume.province.slug,
+                nom: resume.province.nom,
+                nombreLieux: resume.nombreLieux,
+                nombreRegions: resume.nombreRegions,
+                photo,
+            };
+        }),
+    );
+
+    // Photos du diaporama : lieux vedettes qui ont une vraie image.
+    const diapositives: DiapositiveAccueil[] = places.flatMap((lieu) => {
+        const image = getImagePrincipale(lieu);
+
+        return image
+            ? [
+                {
+                    url: image.url,
+                    alt: image.alt,
+                    lieu: lieu.nom,
+                    slug: lieu.slug,
+                },
+            ]
+            : [];
+    });
+
     const nombreRegions = regions.length;
 
     const nombreLieux = provinces.reduce(
@@ -62,10 +126,12 @@ export default async function Home() {
         <main className="flex-1 bg-white">
             {/* BANNIÈRE PRINCIPALE */}
             <section className="relative overflow-hidden bg-gradient-to-br from-blue-900 via-blue-700 to-sky-500 text-white">
+                <HeroSlideshow diapositives={diapositives} />
+
                 <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
                 <div className="absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-sky-300/20 blur-3xl" />
 
-                <div className="relative mx-auto w-[90%] py-24 lg:py-32">
+                <div className="relative mx-auto w-[90%] pb-28 pt-24 lg:pb-32 lg:pt-32">
                     <div className="max-w-4xl">
                         <span className="inline-flex rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-blue-50 backdrop-blur">
                             Explorez le Canada, province par province
@@ -249,53 +315,9 @@ export default async function Home() {
                     </div>
 
                     {provinces.length > 0 ? (
-                        <div className="mt-12 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                            {provinces.map(
-                                ({
-                                    province,
-                                    nombreRegions: nbRegions,
-                                    nombreLieux: nbLieux,
-                                }) => (
-                                    <Link
-                                        key={province.id}
-                                        href={`/provinces/${province.slug}`}
-                                        className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-7 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg"
-                                    >
-                                        <div className="absolute right-0 top-0 h-24 w-24 rounded-bl-full bg-blue-50 transition group-hover:bg-blue-100" />
-
-                                        <div className="relative">
-                                            <div className="flex items-start justify-between gap-6">
-                                                <div>
-                                                    <h3 className="text-lg font-bold text-slate-950 transition group-hover:text-blue-700">
-                                                        {province.nom}
-                                                    </h3>
-
-                                                    <p className="mt-2 text-sm font-semibold text-blue-600">
-                                                        {nbLieux}{" "}
-                                                        {nbLieux === 1
-                                                            ? "lieu"
-                                                            : "lieux"}
-                                                        {" · "}
-                                                        {nbRegions}{" "}
-                                                        {nbRegions === 1
-                                                            ? "région"
-                                                            : "régions"}
-                                                    </p>
-                                                </div>
-
-                                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-blue-600 shadow-sm transition group-hover:translate-x-1 group-hover:bg-blue-600 group-hover:text-white">
-                                                    →
-                                                </span>
-                                            </div>
-
-                                            <p className="mt-6 text-sm font-bold text-blue-600">
-                                                Explorer la province
-                                            </p>
-                                        </div>
-                                    </Link>
-                                ),
-                            )}
-                        </div>
+                        <ProvincesCarousel
+                            provinces={cartesProvinces}
+                        />
                     ) : (
                         <div className="mt-12 rounded-3xl border border-slate-200 bg-white p-12 text-center">
                             <p className="text-slate-600">
