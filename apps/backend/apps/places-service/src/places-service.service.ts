@@ -152,9 +152,17 @@ export class PlacesServiceService {
 
         const skip = (pageValide - 1) * limitValide;
 
-        const orderBy: Prisma.PlaceOrderByWithRelationInput = {
-            [tri]: ordre,
-        };
+        // Tri par défaut (nom croissant) : les lieux qui ont des photos passent
+        // en premier, puis l'ordre alphabétique. Un tri demandé explicitement
+        // (ville, date, ordre décroissant) reste strictement celui demandé.
+        const photosEnPremier = tri === 'nom' && ordre === 'asc';
+
+        const orderBy: Prisma.PlaceOrderByWithRelationInput[] = [
+            ...(photosEnPremier
+                ? [{ images: { _count: 'desc' as const } }]
+                : []),
+            { [tri]: ordre },
+        ];
 
         const [data, total] = await this.prisma.$transaction([
             this.prisma.place.findMany({
