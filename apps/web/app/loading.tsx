@@ -1,4 +1,4 @@
-/** Affiché pendant le chargement d'une page (utile quand le serveur se réveille). */
+/** AffichÃ© pendant le chargement d'une page (utile quand le serveur se rÃ©veille). */
 export default function Chargement() {
     return (
         <main
@@ -28,7 +28,7 @@ export default function Chargement() {
                 </div>
 
                 <p className="mt-10 text-center text-sm font-medium text-slate-500">
-                    Chargement en cours… le premier affichage peut
+                    Chargement en coursâ€¦ le premier affichage peut
                     prendre un instant.
                 </p>
             </div>

@@ -6,7 +6,7 @@ export default function Footer() {
             <div className="mx-auto grid max-w-7xl gap-8 px-6 py-10 md:grid-cols-2 lg:px-8">
                 <div>
                     <p className="text-lg font-bold text-white">
-                        Découverte Québec
+                        Découverte Canada
                     </p>
 
                     <p className="mt-3 max-w-md text-sm leading-6 text-slate-400">
@@ -40,7 +40,7 @@ export default function Footer() {
             </div>
 
             <div className="border-t border-slate-800 px-6 py-5 text-center text-sm text-slate-500">
-                © 2026 Découverte Québec
+                © 2026 Découverte Canada
             </div>
         </footer>
     );

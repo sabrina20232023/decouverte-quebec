@@ -42,7 +42,7 @@ export default function RegionsCarousel({
                 type="button"
                 onClick={() => defiler(-1)}
                 aria-label="Régions précédentes"
-                className="absolute -left-3 top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white text-xl font-bold text-blue-700 shadow-lg ring-1 ring-slate-200 transition hover:bg-blue-600 hover:text-white md:flex"
+                className="absolute -left-3 top-[26%] z-10 hidden h-12 w-12 items-center justify-center rounded-full bg-white text-xl font-bold text-blue-700 shadow-lg ring-1 ring-slate-200 transition hover:bg-blue-600 hover:text-white md:flex"
             >
                 ←
             </button>
@@ -51,7 +51,7 @@ export default function RegionsCarousel({
                 type="button"
                 onClick={() => defiler(1)}
                 aria-label="Régions suivantes"
-                className="absolute -right-3 top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white text-xl font-bold text-blue-700 shadow-lg ring-1 ring-slate-200 transition hover:bg-blue-600 hover:text-white md:flex"
+                className="absolute -right-3 top-[26%] z-10 hidden h-12 w-12 items-center justify-center rounded-full bg-white text-xl font-bold text-blue-700 shadow-lg ring-1 ring-slate-200 transition hover:bg-blue-600 hover:text-white md:flex"
             >
                 →
             </button>

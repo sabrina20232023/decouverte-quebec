@@ -76,7 +76,7 @@ export default function Header() {
                     href="/"
                     className="shrink-0 text-xl font-bold tracking-tight text-blue-700"
                 >
-                    Découverte Québec
+                    Découverte Canada
                 </Link>
 
                 <nav className="hidden items-center gap-8 md:flex">

@@ -76,7 +76,7 @@ export default async function RegionsPage() {
                     </Link>
 
                     <p className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-blue-600">
-                        Découverte Québec
+                        Découverte Canada
                     </p>
 
                     <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-950 lg:text-5xl">

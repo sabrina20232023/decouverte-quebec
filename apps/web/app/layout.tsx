@@ -18,8 +18,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
     title: {
-        default: "Découverte Québec",
-        template: "%s | Découverte Québec",
+        default: "Découverte Canada",
+        template: "%s | Découverte Canada",
     },
     description:
         "Découvrez les lieux, activités et régions à explorer partout au Québec.",

@@ -148,7 +148,7 @@ export default async function Home() {
                             Des paysages spectaculaires, des villes
                             vibrantes et des expériences uniques.
                             Trouvez votre prochaine destination
-                            avec Découverte Québec.
+                            avec Découverte Canada.
                         </p>
 
                         {/* RECHERCHE RAPIDE */}
