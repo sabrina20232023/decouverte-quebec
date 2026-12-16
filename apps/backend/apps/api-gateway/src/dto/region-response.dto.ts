@@ -1,64 +1,60 @@
-import {
-    ApiProperty,
-    ApiPropertyOptional,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class ProvinceResponseDto {
-    @ApiProperty({
-        example: 1,
-        description: 'Identifiant de la province',
-    })
-    id: number;
+  @ApiProperty({
+    example: 1,
+    description: 'Identifiant de la province',
+  })
+  id: number;
 
-    @ApiProperty({
-        example: 'Québec',
-        description: 'Nom de la province',
-    })
-    nom: string;
+  @ApiProperty({
+    example: 'Quï¿½bec',
+    description: 'Nom de la province',
+  })
+  nom: string;
 
-    @ApiProperty({
-        example: 'QC',
-        description: 'Code de la province',
-    })
-    code: string;
+  @ApiProperty({
+    example: 'QC',
+    description: 'Code de la province',
+  })
+  code: string;
 
-    @ApiProperty({
-        example: 'quebec',
-        description: 'Slug de la province',
-    })
-    slug: string;
+  @ApiProperty({
+    example: 'quebec',
+    description: 'Slug de la province',
+  })
+  slug: string;
 }
 
 export class RegionResponseDto {
-    @ApiProperty({
-        example: 1,
-        description: 'Identifiant de la région',
-    })
-    id: number;
+  @ApiProperty({
+    example: 1,
+    description: 'Identifiant de la rï¿½gion',
+  })
+  id: number;
 
-    @ApiProperty({
-        example: 'Capitale-Nationale',
-        description: 'Nom de la région',
-    })
-    nom: string;
+  @ApiProperty({
+    example: 'Capitale-Nationale',
+    description: 'Nom de la rï¿½gion',
+  })
+  nom: string;
 
-    @ApiProperty({
-        example: 'capitale-nationale',
-        description: 'Slug de la région',
-    })
-    slug: string;
+  @ApiProperty({
+    example: 'capitale-nationale',
+    description: 'Slug de la rï¿½gion',
+  })
+  slug: string;
 
-    @ApiPropertyOptional({
-        example: 'Région touristique de Québec',
-        nullable: true,
-        description: 'Description de la région',
-    })
-    description?: string | null;
+  @ApiPropertyOptional({
+    example: 'Rï¿½gion touristique de Quï¿½bec',
+    nullable: true,
+    description: 'Description de la rï¿½gion',
+  })
+  description?: string | null;
 
-    @ApiPropertyOptional({
-        type: ProvinceResponseDto,
-        description:
-            'Province associée à la région',
-    })
-    province?: ProvinceResponseDto;
+  @ApiPropertyOptional({
+    type: ProvinceResponseDto,
+    description: 'Province associï¿½e ï¿½ la rï¿½gion',
+  })
+  province?: ProvinceResponseDto;
 }

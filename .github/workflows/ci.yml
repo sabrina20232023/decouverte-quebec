@@ -41,6 +41,9 @@ jobs:
       - name: Generer le client Prisma
         run: npx prisma generate
 
+      - name: Lint (bloquant)
+        run: npm run lint
+
       - name: Build API Gateway
         run: npx nest build api-gateway
 
@@ -94,9 +97,8 @@ jobs:
       - name: Verifier les types TypeScript
         run: npx tsc --noEmit
 
-      - name: Lint (avertissement seulement)
+      - name: Lint (bloquant)
         run: npm run lint
-        continue-on-error: true
 
       - name: Build Next.js
         run: npm run build

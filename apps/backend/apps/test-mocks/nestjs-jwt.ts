@@ -6,21 +6,21 @@
  */
 
 export class JwtService {
-    signAsync(): Promise<string> {
-        return Promise.resolve('jeton-de-test');
-    }
+  signAsync(): Promise<string> {
+    return Promise.resolve('jeton-de-test');
+  }
 
-    verifyAsync(): Promise<Record<string, unknown>> {
-        return Promise.resolve({});
-    }
+  verifyAsync(): Promise<Record<string, unknown>> {
+    return Promise.resolve({});
+  }
 }
 
 export class JwtModule {
-    static register(): typeof JwtModule {
-        return JwtModule;
-    }
+  static register(): typeof JwtModule {
+    return JwtModule;
+  }
 
-    static registerAsync(): typeof JwtModule {
-        return JwtModule;
-    }
+  static registerAsync(): typeof JwtModule {
+    return JwtModule;
+  }
 }

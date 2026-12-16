@@ -12,30 +12,28 @@ import { PlacesServiceService } from './places-service.service';
 import { WikipediaService } from './wikipedia/wikipedia.service';
 
 @Module({
-    imports: [
-        ConfigModule.forRoot({
-            isGlobal: true,
-            envFilePath: '.env',
-        }),
-        HttpModule,
-        PrismaModule,
-    ],
-    controllers: [
-        PlacesServiceController,
-    ],
-    providers: [
-        PlacesServiceService,
-        GeoapifyService,
-        ImageService,
-        PlaceImagesService,
-        WikipediaService,
-        ImportService,
-    ],
-    exports: [
-        GeoapifyService,
-        ImageService,
-        PlaceImagesService,
-        WikipediaService,
-    ],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env',
+    }),
+    HttpModule,
+    PrismaModule,
+  ],
+  controllers: [PlacesServiceController],
+  providers: [
+    PlacesServiceService,
+    GeoapifyService,
+    ImageService,
+    PlaceImagesService,
+    WikipediaService,
+    ImportService,
+  ],
+  exports: [
+    GeoapifyService,
+    ImageService,
+    PlaceImagesService,
+    WikipediaService,
+  ],
 })
-export class PlacesServiceModule { }
+export class PlacesServiceModule {}

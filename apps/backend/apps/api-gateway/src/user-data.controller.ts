@@ -137,9 +137,7 @@ export class UserDataController {
     const placeId = Number(body?.placeId);
 
     if (!Number.isInteger(placeId) || placeId <= 0) {
-      throw new BadRequestException(
-        'placeId doit être un entier positif.',
-      );
+      throw new BadRequestException('placeId doit être un entier positif.');
     }
 
     return this.favoritesClient.send(

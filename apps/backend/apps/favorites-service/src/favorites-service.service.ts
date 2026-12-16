@@ -4,315 +4,253 @@ import { RpcException } from '@nestjs/microservices';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 export interface AjouterFavoriPayload {
-    userId: number;
-    placeId: number;
+  userId: number;
+  placeId: number;
 }
 
 @Injectable()
 export class FavoritesServiceService {
-    constructor(
-        private readonly prisma: PrismaService,
-    ) { }
+  constructor(private readonly prisma: PrismaService) {}
 
-    async ajouterFavori(
-        userId: number,
-        placeId: number,
-    ) {
-        this.validerIdentifiants(
-            userId,
-            placeId,
-        );
+  async ajouterFavori(userId: number, placeId: number) {
+    this.validerIdentifiants(userId, placeId);
 
-        const utilisateur =
-            await this.prisma.user.findUnique({
-                where: {
-                    id: userId,
-                },
-                select: {
-                    id: true,
-                    estActif: true,
-                },
-            });
+    const utilisateur = await this.prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: {
+        id: true,
+        estActif: true,
+      },
+    });
 
-        if (!utilisateur) {
-            throw new RpcException(
-                'Utilisateur introuvable.',
-            );
-        }
-
-        if (!utilisateur.estActif) {
-            throw new RpcException(
-                'Utilisateur inactif.',
-            );
-        }
-
-        const lieu =
-            await this.prisma.place.findUnique({
-                where: {
-                    id: placeId,
-                },
-                select: {
-                    id: true,
-                    nom: true,
-                    slug: true,
-                    estActif: true,
-                },
-            });
-
-        if (!lieu) {
-            throw new RpcException(
-                'Lieu introuvable.',
-            );
-        }
-
-        if (!lieu.estActif) {
-            throw new RpcException(
-                'Ce lieu est actuellement indisponible.',
-            );
-        }
-
-        const favoriExistant =
-            await this.prisma.favorite.findUnique({
-                where: {
-                    userId_placeId: {
-                        userId,
-                        placeId,
-                    },
-                },
-                include: {
-                    place: {
-                        select: {
-                            id: true,
-                            nom: true,
-                            slug: true,
-                            ville: true,
-                            thumbnailUrl: true,
-                            latitude: true,
-                            longitude: true,
-                            estVedette: true,
-                        },
-                    },
-                },
-            });
-
-        if (favoriExistant) {
-            return {
-                favori: favoriExistant,
-                dejaFavori: true,
-                message:
-                    'Ce lieu est déjà dans les favoris.',
-            };
-        }
-
-        const favori =
-            await this.prisma.favorite.create({
-                data: {
-                    userId,
-                    placeId,
-                },
-                include: {
-                    place: {
-                        select: {
-                            id: true,
-                            nom: true,
-                            slug: true,
-                            ville: true,
-                            thumbnailUrl: true,
-                            latitude: true,
-                            longitude: true,
-                            estVedette: true,
-                        },
-                    },
-                },
-            });
-
-        return {
-            favori,
-            dejaFavori: false,
-            message:
-                'Lieu ajouté aux favoris avec succès.',
-        };
+    if (!utilisateur) {
+      throw new RpcException('Utilisateur introuvable.');
     }
 
-    async listerFavoris(
-        userId: number,
-    ) {
-        this.validerUserId(userId);
-
-        const utilisateur =
-            await this.prisma.user.findUnique({
-                where: {
-                    id: userId,
-                },
-                select: {
-                    id: true,
-                    estActif: true,
-                },
-            });
-
-        if (!utilisateur) {
-            throw new RpcException(
-                'Utilisateur introuvable.',
-            );
-        }
-
-        if (!utilisateur.estActif) {
-            throw new RpcException(
-                'Utilisateur inactif.',
-            );
-        }
-
-        const favoris =
-            await this.prisma.favorite.findMany({
-                where: {
-                    userId,
-                    place: {
-                        estActif: true,
-                    },
-                },
-                orderBy: {
-                    createdAt: 'desc',
-                },
-                include: {
-                    place: {
-                        select: {
-                            id: true,
-                            nom: true,
-                            slug: true,
-                            resume: true,
-                            ville: true,
-                            thumbnailUrl: true,
-                            latitude: true,
-                            longitude: true,
-                            estVedette: true,
-                            note: true,
-                            nombreAvis: true,
-                            region: {
-                                select: {
-                                    id: true,
-                                    nom: true,
-                                    slug: true,
-                                },
-                            },
-                            category: {
-                                select: {
-                                    id: true,
-                                    nom: true,
-                                    slug: true,
-                                    icone: true,
-                                },
-                            },
-                        },
-                    },
-                },
-            });
-
-        return {
-            userId,
-            total: favoris.length,
-            favoris,
-        };
+    if (!utilisateur.estActif) {
+      throw new RpcException('Utilisateur inactif.');
     }
 
-    async supprimerFavori(
-        userId: number,
-        placeId: number,
-    ) {
-        this.validerIdentifiants(
-            userId,
-            placeId,
-        );
+    const lieu = await this.prisma.place.findUnique({
+      where: {
+        id: placeId,
+      },
+      select: {
+        id: true,
+        nom: true,
+        slug: true,
+        estActif: true,
+      },
+    });
 
-        const favori =
-            await this.prisma.favorite.findUnique({
-                where: {
-                    userId_placeId: {
-                        userId,
-                        placeId,
-                    },
-                },
-            });
+    if (!lieu) {
+      throw new RpcException('Lieu introuvable.');
+    }
 
-        if (!favori) {
-            return {
-                supprime: false,
-                message:
-                    'Ce lieu n’était pas dans les favoris.',
-            };
-        }
+    if (!lieu.estActif) {
+      throw new RpcException('Ce lieu est actuellement indisponible.');
+    }
 
-        await this.prisma.favorite.delete({
-            where: {
-                userId_placeId: {
-                    userId,
-                    placeId,
-                },
+    const favoriExistant = await this.prisma.favorite.findUnique({
+      where: {
+        userId_placeId: {
+          userId,
+          placeId,
+        },
+      },
+      include: {
+        place: {
+          select: {
+            id: true,
+            nom: true,
+            slug: true,
+            ville: true,
+            thumbnailUrl: true,
+            latitude: true,
+            longitude: true,
+            estVedette: true,
+          },
+        },
+      },
+    });
+
+    if (favoriExistant) {
+      return {
+        favori: favoriExistant,
+        dejaFavori: true,
+        message: 'Ce lieu est dï¿½jï¿½ dans les favoris.',
+      };
+    }
+
+    const favori = await this.prisma.favorite.create({
+      data: {
+        userId,
+        placeId,
+      },
+      include: {
+        place: {
+          select: {
+            id: true,
+            nom: true,
+            slug: true,
+            ville: true,
+            thumbnailUrl: true,
+            latitude: true,
+            longitude: true,
+            estVedette: true,
+          },
+        },
+      },
+    });
+
+    return {
+      favori,
+      dejaFavori: false,
+      message: 'Lieu ajoutï¿½ aux favoris avec succï¿½s.',
+    };
+  }
+
+  async listerFavoris(userId: number) {
+    this.validerUserId(userId);
+
+    const utilisateur = await this.prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: {
+        id: true,
+        estActif: true,
+      },
+    });
+
+    if (!utilisateur) {
+      throw new RpcException('Utilisateur introuvable.');
+    }
+
+    if (!utilisateur.estActif) {
+      throw new RpcException('Utilisateur inactif.');
+    }
+
+    const favoris = await this.prisma.favorite.findMany({
+      where: {
+        userId,
+        place: {
+          estActif: true,
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      include: {
+        place: {
+          select: {
+            id: true,
+            nom: true,
+            slug: true,
+            resume: true,
+            ville: true,
+            thumbnailUrl: true,
+            latitude: true,
+            longitude: true,
+            estVedette: true,
+            note: true,
+            nombreAvis: true,
+            region: {
+              select: {
+                id: true,
+                nom: true,
+                slug: true,
+              },
             },
-        });
+            category: {
+              select: {
+                id: true,
+                nom: true,
+                slug: true,
+                icone: true,
+              },
+            },
+          },
+        },
+      },
+    });
 
-        return {
-            supprime: true,
-            message:
-                'Favori supprimé avec succès.',
-        };
+    return {
+      userId,
+      total: favoris.length,
+      favoris,
+    };
+  }
+
+  async supprimerFavori(userId: number, placeId: number) {
+    this.validerIdentifiants(userId, placeId);
+
+    const favori = await this.prisma.favorite.findUnique({
+      where: {
+        userId_placeId: {
+          userId,
+          placeId,
+        },
+      },
+    });
+
+    if (!favori) {
+      return {
+        supprime: false,
+        message: 'Ce lieu nï¿½ï¿½tait pas dans les favoris.',
+      };
     }
 
-    async estFavori(
-        userId: number,
-        placeId: number,
-    ) {
-        this.validerIdentifiants(
-            userId,
-            placeId,
-        );
+    await this.prisma.favorite.delete({
+      where: {
+        userId_placeId: {
+          userId,
+          placeId,
+        },
+      },
+    });
 
-        const favori =
-            await this.prisma.favorite.findUnique({
-                where: {
-                    userId_placeId: {
-                        userId,
-                        placeId,
-                    },
-                },
-                select: {
-                    id: true,
-                },
-            });
+    return {
+      supprime: true,
+      message: 'Favori supprimï¿½ avec succï¿½s.',
+    };
+  }
 
-        return {
-            userId,
-            placeId,
-            estFavori:
-                favori !== null,
-        };
+  async estFavori(userId: number, placeId: number) {
+    this.validerIdentifiants(userId, placeId);
+
+    const favori = await this.prisma.favorite.findUnique({
+      where: {
+        userId_placeId: {
+          userId,
+          placeId,
+        },
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    return {
+      userId,
+      placeId,
+      estFavori: favori !== null,
+    };
+  }
+
+  private validerIdentifiants(userId: number, placeId: number): void {
+    this.validerUserId(userId);
+
+    if (!Number.isInteger(placeId) || placeId <= 0) {
+      throw new RpcException('placeId doit ï¿½tre un entier positif.');
     }
+  }
 
-    private validerIdentifiants(
-        userId: number,
-        placeId: number,
-    ): void {
-        this.validerUserId(userId);
-
-        if (
-            !Number.isInteger(placeId) ||
-            placeId <= 0
-        ) {
-            throw new RpcException(
-                'placeId doit être un entier positif.',
-            );
-        }
+  private validerUserId(userId: number): void {
+    if (!Number.isInteger(userId) || userId <= 0) {
+      throw new RpcException('userId doit ï¿½tre un entier positif.');
     }
-
-    private validerUserId(
-        userId: number,
-    ): void {
-        if (
-            !Number.isInteger(userId) ||
-            userId <= 0
-        ) {
-            throw new RpcException(
-                'userId doit être un entier positif.',
-            );
-        }
-    }
+  }
 }

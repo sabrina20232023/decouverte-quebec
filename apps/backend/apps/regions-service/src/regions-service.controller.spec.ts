@@ -3,226 +3,175 @@ import { RegionsServiceController } from './regions-service.controller';
 import { RegionsServiceService } from './regions-service.service';
 
 describe('RegionsServiceController', () => {
-    let controller: RegionsServiceController;
-    let service: jest.Mocked<RegionsServiceService>;
+  let controller: RegionsServiceController;
+  let service: jest.Mocked<RegionsServiceService>;
 
-    const mockRegions = [
-        {
-            id: 1,
-            nom: 'Capitale-Nationale',
-            slug: 'capitale-nationale',
-            description: 'Région touristique de Québec',
-            _count: {
-                places: 2,
-            },
-        },
-        {
-            id: 2,
-            nom: 'Charlevoix',
-            slug: 'charlevoix',
-            description: 'Région touristique de Charlevoix',
-            _count: {
-                places: 1,
-            },
-        },
-    ];
+  const mockRegions = [
+    {
+      id: 1,
+      nom: 'Capitale-Nationale',
+      slug: 'capitale-nationale',
+      description: 'Rï¿½gion touristique de Quï¿½bec',
+      _count: {
+        places: 2,
+      },
+    },
+    {
+      id: 2,
+      nom: 'Charlevoix',
+      slug: 'charlevoix',
+      description: 'Rï¿½gion touristique de Charlevoix',
+      _count: {
+        places: 1,
+      },
+    },
+  ];
 
-    const mockRegion = {
+  const mockRegion = {
+    id: 1,
+    nom: 'Capitale-Nationale',
+    slug: 'capitale-nationale',
+    description: 'Rï¿½gion touristique de Quï¿½bec',
+    _count: {
+      places: 2,
+    },
+  };
+
+  const mockRegionDetails = {
+    id: 1,
+    nom: 'Capitale-Nationale',
+    slug: 'capitale-nationale',
+    description: 'Rï¿½gion touristique de Quï¿½bec',
+    places: [
+      {
         id: 1,
-        nom: 'Capitale-Nationale',
-        slug: 'capitale-nationale',
-        description: 'Région touristique de Québec',
-        _count: {
-            places: 2,
+        nom: 'Chute Montmorency',
+        description: 'Une chute prï¿½s de Quï¿½bec',
+        adresse: '5300 boulevard Sainte-Anne',
+        ville: 'Quï¿½bec',
+        latitude: 46.8902,
+        longitude: -71.1474,
+        imageUrl: 'https://exemple.com/chute-montmorency.jpg',
+        siteWeb: 'https://www.sepaq.com',
+        telephone: '418-000-0000',
+        regionId: 1,
+        categoryId: 1,
+        category: {
+          id: 1,
+          nom: 'Nature',
+          slug: 'nature',
+          description: null,
+          icone: null,
         },
+      },
+    ],
+  };
+
+  beforeEach(async () => {
+    const regionsServiceMock = {
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      findBySlug: jest.fn(),
     };
 
-    const mockRegionDetails = {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [RegionsServiceController],
+      providers: [
+        {
+          provide: RegionsServiceService,
+          useValue: regionsServiceMock,
+        },
+      ],
+    }).compile();
+
+    controller = module.get<RegionsServiceController>(RegionsServiceController);
+
+    service = module.get(RegionsServiceService);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe('getHealth', () => {
+    it('doit retourner lï¿½ï¿½tat du service', () => {
+      const result = controller.getHealth();
+
+      expect(result.service).toBe('regions-service');
+
+      expect(result.status).toBe('ok');
+
+      expect(result.timestamp).toBeDefined();
+
+      expect(new Date(result.timestamp).toString()).not.toBe('Invalid Date');
+    });
+  });
+
+  describe('findAll', () => {
+    it('doit retourner toutes les rï¿½gions', async () => {
+      service.findAll.mockResolvedValue(mockRegions);
+
+      const result = await controller.findAll();
+
+      expect(service.findAll).toHaveBeenCalledTimes(1);
+
+      expect(result).toEqual(mockRegions);
+    });
+  });
+
+  describe('findOne', () => {
+    it('doit transmettre lï¿½identifiant au service', async () => {
+      service.findOne.mockResolvedValue(mockRegion);
+
+      const result = await controller.findOne({
         id: 1,
-        nom: 'Capitale-Nationale',
+      });
+
+      expect(service.findOne).toHaveBeenCalledWith(1);
+
+      expect(service.findOne).toHaveBeenCalledTimes(1);
+
+      expect(result).toEqual(mockRegion);
+    });
+
+    it('doit retourner null lorsque la rï¿½gion est introuvable', async () => {
+      service.findOne.mockResolvedValue(null);
+
+      const result = await controller.findOne({
+        id: 999,
+      });
+
+      expect(service.findOne).toHaveBeenCalledWith(999);
+
+      expect(result).toBeNull();
+    });
+  });
+
+  describe('findBySlug', () => {
+    it('doit transmettre le slug au service', async () => {
+      service.findBySlug.mockResolvedValue(mockRegionDetails);
+
+      const result = await controller.findBySlug({
         slug: 'capitale-nationale',
-        description: 'Région touristique de Québec',
-        places: [
-            {
-                id: 1,
-                nom: 'Chute Montmorency',
-                description: 'Une chute près de Québec',
-                adresse: '5300 boulevard Sainte-Anne',
-                ville: 'Québec',
-                latitude: 46.8902,
-                longitude: -71.1474,
-                imageUrl:
-                    'https://exemple.com/chute-montmorency.jpg',
-                siteWeb: 'https://www.sepaq.com',
-                telephone: '418-000-0000',
-                regionId: 1,
-                categoryId: 1,
-                category: {
-                    id: 1,
-                    nom: 'Nature',
-                    slug: 'nature',
-                    description: null,
-                    icone: null,
-                },
-            },
-        ],
-    };
+      });
 
-    beforeEach(async () => {
-        const regionsServiceMock = {
-            findAll: jest.fn(),
-            findOne: jest.fn(),
-            findBySlug: jest.fn(),
-        };
+      expect(service.findBySlug).toHaveBeenCalledWith('capitale-nationale');
 
-        const module: TestingModule =
-            await Test.createTestingModule({
-                controllers: [
-                    RegionsServiceController,
-                ],
-                providers: [
-                    {
-                        provide: RegionsServiceService,
-                        useValue: regionsServiceMock,
-                    },
-                ],
-            }).compile();
+      expect(service.findBySlug).toHaveBeenCalledTimes(1);
 
-        controller =
-            module.get<RegionsServiceController>(
-                RegionsServiceController,
-            );
-
-        service =
-            module.get(
-                RegionsServiceService,
-            ) as jest.Mocked<RegionsServiceService>;
+      expect(result).toEqual(mockRegionDetails);
     });
 
-    afterEach(() => {
-        jest.clearAllMocks();
+    it('doit retourner null lorsque le slug est introuvable', async () => {
+      service.findBySlug.mockResolvedValue(null);
+
+      const result = await controller.findBySlug({
+        slug: 'region-inexistante',
+      });
+
+      expect(service.findBySlug).toHaveBeenCalledWith('region-inexistante');
+
+      expect(result).toBeNull();
     });
-
-    describe('getHealth', () => {
-        it('doit retourner l’état du service', () => {
-            const result = controller.getHealth();
-
-            expect(result.service).toBe(
-                'regions-service',
-            );
-
-            expect(result.status).toBe('ok');
-
-            expect(result.timestamp).toBeDefined();
-
-            expect(
-                new Date(
-                    result.timestamp,
-                ).toString(),
-            ).not.toBe('Invalid Date');
-        });
-    });
-
-    describe('findAll', () => {
-        it('doit retourner toutes les régions', async () => {
-            service.findAll.mockResolvedValue(
-                mockRegions,
-            );
-
-            const result =
-                await controller.findAll();
-
-            expect(service.findAll).toHaveBeenCalledTimes(
-                1,
-            );
-
-            expect(result).toEqual(mockRegions);
-        });
-    });
-
-    describe('findOne', () => {
-        it('doit transmettre l’identifiant au service', async () => {
-            service.findOne.mockResolvedValue(
-                mockRegion,
-            );
-
-            const result =
-                await controller.findOne({
-                    id: 1,
-                });
-
-            expect(service.findOne).toHaveBeenCalledWith(
-                1,
-            );
-
-            expect(service.findOne).toHaveBeenCalledTimes(
-                1,
-            );
-
-            expect(result).toEqual(mockRegion);
-        });
-
-        it('doit retourner null lorsque la région est introuvable', async () => {
-            service.findOne.mockResolvedValue(
-                null,
-            );
-
-            const result =
-                await controller.findOne({
-                    id: 999,
-                });
-
-            expect(service.findOne).toHaveBeenCalledWith(
-                999,
-            );
-
-            expect(result).toBeNull();
-        });
-    });
-
-    describe('findBySlug', () => {
-        it('doit transmettre le slug au service', async () => {
-            service.findBySlug.mockResolvedValue(
-                mockRegionDetails,
-            );
-
-            const result =
-                await controller.findBySlug({
-                    slug: 'capitale-nationale',
-                });
-
-            expect(
-                service.findBySlug,
-            ).toHaveBeenCalledWith(
-                'capitale-nationale',
-            );
-
-            expect(
-                service.findBySlug,
-            ).toHaveBeenCalledTimes(1);
-
-            expect(result).toEqual(
-                mockRegionDetails,
-            );
-        });
-
-        it('doit retourner null lorsque le slug est introuvable', async () => {
-            service.findBySlug.mockResolvedValue(
-                null,
-            );
-
-            const result =
-                await controller.findBySlug({
-                    slug: 'region-inexistante',
-                });
-
-            expect(
-                service.findBySlug,
-            ).toHaveBeenCalledWith(
-                'region-inexistante',
-            );
-
-            expect(result).toBeNull();
-        });
-    });
+  });
 });

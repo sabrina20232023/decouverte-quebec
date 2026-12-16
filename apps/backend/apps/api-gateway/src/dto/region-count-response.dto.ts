@@ -1,44 +1,42 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RegionPlacesCountDto {
-    @ApiProperty({
-        example: 2,
-        description:
-            'Nombre de lieux associés à la région',
-    })
-    places: number;
+  @ApiProperty({
+    example: 2,
+    description: 'Nombre de lieux associï¿½s ï¿½ la rï¿½gion',
+  })
+  places: number;
 }
 
 export class RegionCountResponseDto {
-    @ApiProperty({
-        example: 1,
-        description: 'Identifiant de la région',
-    })
-    id: number;
+  @ApiProperty({
+    example: 1,
+    description: 'Identifiant de la rï¿½gion',
+  })
+  id: number;
 
-    @ApiProperty({
-        example: 'Capitale-Nationale',
-        description: 'Nom de la région',
-    })
-    nom: string;
+  @ApiProperty({
+    example: 'Capitale-Nationale',
+    description: 'Nom de la rï¿½gion',
+  })
+  nom: string;
 
-    @ApiProperty({
-        example: 'capitale-nationale',
-        description: 'Slug de la région',
-    })
-    slug: string;
+  @ApiProperty({
+    example: 'capitale-nationale',
+    description: 'Slug de la rï¿½gion',
+  })
+  slug: string;
 
-    @ApiProperty({
-        example: 'Région de Québec',
-        nullable: true,
-        description: 'Description de la région',
-    })
-    description: string | null;
+  @ApiProperty({
+    example: 'Rï¿½gion de Quï¿½bec',
+    nullable: true,
+    description: 'Description de la rï¿½gion',
+  })
+  description: string | null;
 
-    @ApiProperty({
-        type: RegionPlacesCountDto,
-        description:
-            'Nombre de lieux associés à la région',
-    })
-    _count: RegionPlacesCountDto;
+  @ApiProperty({
+    type: RegionPlacesCountDto,
+    description: 'Nombre de lieux associï¿½s ï¿½ la rï¿½gion',
+  })
+  _count: RegionPlacesCountDto;
 }

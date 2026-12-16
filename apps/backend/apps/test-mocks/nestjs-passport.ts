@@ -5,13 +5,13 @@
  */
 
 export function AuthGuard(_type?: string | string[]) {
-    return class MockAuthGuard {
-        canActivate(): boolean {
-            return true;
-        }
-    };
+  return class MockAuthGuard {
+    canActivate(): boolean {
+      return true;
+    }
+  };
 }
 
 export function PassportStrategy(_strategy: unknown, _name?: string) {
-    return class MockPassportStrategy { };
+  return class MockPassportStrategy {};
 }

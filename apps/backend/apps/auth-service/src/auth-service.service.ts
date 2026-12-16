@@ -1,109 +1,81 @@
-import {
-    Inject,
-    Injectable,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
-import {
-    ClientProxy,
-    RpcException,
-} from '@nestjs/microservices';
+import { ClientProxy, RpcException } from '@nestjs/microservices';
 
 import { JwtService } from '@nestjs/jwt';
 
 import * as bcrypt from 'bcrypt';
 
-import {
-    createHash,
-} from 'crypto';
+import { createHash } from 'crypto';
 
-import {
-    firstValueFrom,
-} from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 
-import type {
-    StringValue,
-} from 'ms';
+import type { StringValue } from 'ms';
 
-import {
-    PrismaService,
-} from '../../common/prisma/prisma.service';
-
+import { PrismaService } from '../../common/prisma/prisma.service';
 
 // ======================================================
 // PAYLOADS
 // ======================================================
 
 export interface InscriptionPayload {
-    email: string;
-    prenom: string;
-    nom: string;
-    password: string;
-    displayName?: string;
+  email: string;
+  prenom: string;
+  nom: string;
+  password: string;
+  displayName?: string;
 }
 
 export interface ConnexionPayload {
-    email: string;
-    password: string;
+  email: string;
+  password: string;
 }
 
 export interface RafraichissementPayload {
-    refreshToken: string;
+  refreshToken: string;
 }
 
 export interface DeconnexionPayload {
-    refreshToken: string;
+  refreshToken: string;
 }
-
 
 // ======================================================
 // UTILISATEUR INTERNE POUR AUTHENTIFICATION
 // ======================================================
 
 interface UtilisateurAuthentification {
-    id: number;
-    email: string;
-    prenom: string;
-    nom: string;
+  id: number;
+  email: string;
+  prenom: string;
+  nom: string;
 
-    displayName?: string | null;
-    avatarUrl?: string | null;
+  displayName?: string | null;
+  avatarUrl?: string | null;
 
-    role: string;
-    estActif: boolean;
+  role: string;
+  estActif: boolean;
 
-    emailVerifiedAt?:
-    Date |
-    string |
-    null;
+  emailVerifiedAt?: Date | string | null;
 
-    lastLoginAt?:
-    Date |
-    string |
-    null;
+  lastLoginAt?: Date | string | null;
 
-    passwordHash: string;
+  passwordHash: string;
 
-    createdAt?:
-    Date |
-    string;
+  createdAt?: Date | string;
 
-    updatedAt?:
-    Date |
-    string;
+  updatedAt?: Date | string;
 }
-
 
 // ======================================================
 // PAYLOAD JWT
 // ======================================================
 
 interface JwtRefreshPayload {
-    sub: number;
-    email: string;
-    role: string;
-    type: string;
+  sub: number;
+  email: string;
+  role: string;
+  type: string;
 }
-
 
 // ======================================================
 // SERVICE
@@ -111,854 +83,576 @@ interface JwtRefreshPayload {
 
 @Injectable()
 export class AuthServiceService {
+  private readonly nombreRounds = 12;
 
-    private readonly nombreRounds =
-        12;
+  constructor(
+    @Inject('USERS_SERVICE')
+    private readonly usersClient: ClientProxy,
 
-    constructor(
-        @Inject('USERS_SERVICE')
-        private readonly usersClient:
-            ClientProxy,
+    private readonly jwtService: JwtService,
 
-        private readonly jwtService:
-            JwtService,
+    private readonly prisma: PrismaService,
+  ) {}
 
-        private readonly prisma:
-            PrismaService,
-    ) { }
+  // ==================================================
+  // HEALTH
+  // ==================================================
 
+  getHealth() {
+    return {
+      service: 'auth-service',
 
-    // ==================================================
-    // HEALTH
-    // ==================================================
+      status: 'ok',
 
-    getHealth() {
-        return {
-            service:
-                'auth-service',
+      timestamp: new Date().toISOString(),
+    };
+  }
 
-            status:
-                'ok',
+  // ==================================================
+  // INSCRIPTION
+  // ==================================================
 
-            timestamp:
-                new Date().toISOString(),
-        };
+  async inscrire(payload: InscriptionPayload) {
+    const email = payload.email?.trim().toLowerCase();
+
+    const prenom = payload.prenom?.trim();
+
+    const nom = payload.nom?.trim();
+
+    const password = payload.password;
+
+    const displayName = payload.displayName?.trim() || undefined;
+
+    // ----------------------------------------------
+    // Validation email
+    // ----------------------------------------------
+
+    if (!email) {
+      throw new RpcException('Lï¿½adresse courriel est obligatoire.');
     }
 
+    const formatEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    // ==================================================
-    // INSCRIPTION
-    // ==================================================
-
-    async inscrire(
-        payload: InscriptionPayload,
-    ) {
-        const email =
-            payload.email
-                ?.trim()
-                .toLowerCase();
-
-        const prenom =
-            payload.prenom
-                ?.trim();
-
-        const nom =
-            payload.nom
-                ?.trim();
-
-        const password =
-            payload.password;
-
-        const displayName =
-            payload.displayName
-                ?.trim() ||
-            undefined;
-
-
-        // ----------------------------------------------
-        // Validation email
-        // ----------------------------------------------
-
-        if (!email) {
-            throw new RpcException(
-                'L’adresse courriel est obligatoire.',
-            );
-        }
-
-        const formatEmail =
-            /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!formatEmail.test(email)) {
-            throw new RpcException(
-                'L’adresse courriel est invalide.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Validation prénom
-        // ----------------------------------------------
-
-        if (!prenom) {
-            throw new RpcException(
-                'Le prénom est obligatoire.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Validation nom
-        // ----------------------------------------------
-
-        if (!nom) {
-            throw new RpcException(
-                'Le nom est obligatoire.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Validation mot de passe
-        // ----------------------------------------------
-
-        if (
-            typeof password !==
-            'string' ||
-            password.length < 8
-        ) {
-            throw new RpcException(
-                'Le mot de passe doit contenir au moins 8 caractères.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Hash bcrypt
-        // ----------------------------------------------
-
-        const passwordHash =
-            await bcrypt.hash(
-                password,
-                this.nombreRounds,
-            );
-
-
-        // ----------------------------------------------
-        // Création utilisateur
-        // ----------------------------------------------
-
-        const reponse =
-            await firstValueFrom(
-                this.usersClient.send(
-                    {
-                        cmd:
-                            'users.create',
-                    },
-                    {
-                        email,
-                        prenom,
-                        nom,
-                        passwordHash,
-                        displayName,
-                    },
-                ),
-            );
-
-
-        return {
-            ...reponse,
-
-            message:
-                'Compte créé avec succès.',
-        };
+    if (!formatEmail.test(email)) {
+      throw new RpcException('Lï¿½adresse courriel est invalide.');
     }
 
-
-    // ==================================================
-    // CONNEXION
-    // ==================================================
-
-    async connecter(
-        payload: ConnexionPayload,
-    ) {
-        const email =
-            payload.email
-                ?.trim()
-                .toLowerCase();
-
-        const password =
-            payload.password;
-
-
-        // ----------------------------------------------
-        // Validation email
-        // ----------------------------------------------
-
-        if (!email) {
-            throw new RpcException(
-                'L’adresse courriel est obligatoire.',
-            );
-        }
-
-        const formatEmail =
-            /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!formatEmail.test(email)) {
-            throw new RpcException(
-                'L’adresse courriel est invalide.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Validation mot de passe
-        // ----------------------------------------------
-
-        if (
-            typeof password !==
-            'string' ||
-            !password
-        ) {
-            throw new RpcException(
-                'Le mot de passe est obligatoire.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Recherche utilisateur
-        // ----------------------------------------------
-
-        const utilisateur =
-            await firstValueFrom(
-                this.usersClient.send<UtilisateurAuthentification | null>(
-                    {
-                        cmd:
-                            'users.findForAuth',
-                    },
-                    {
-                        email,
-                    },
-                ),
-            );
-
-
-        if (!utilisateur) {
-            throw new RpcException(
-                'Adresse courriel ou mot de passe incorrect.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérification compte actif
-        // ----------------------------------------------
-
-        if (!utilisateur.estActif) {
-            throw new RpcException(
-                'Ce compte utilisateur est désactivé.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérification hash
-        // ----------------------------------------------
-
-        if (!utilisateur.passwordHash) {
-            throw new RpcException(
-                'Impossible de vérifier les informations de connexion.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Comparaison bcrypt
-        // ----------------------------------------------
-
-        const motDePasseValide =
-            await bcrypt.compare(
-                password,
-                utilisateur.passwordHash,
-            );
-
-        if (!motDePasseValide) {
-            throw new RpcException(
-                'Adresse courriel ou mot de passe incorrect.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Mise à jour de la dernière connexion
-        // ----------------------------------------------
-
-        await firstValueFrom(
-            this.usersClient.send(
-                {
-                    cmd:
-                        'users.updateLastLogin',
-                },
-                {
-                    id:
-                        utilisateur.id,
-                },
-            ),
-        );
-
-
-        // ----------------------------------------------
-        // Génération Access Token
-        // ----------------------------------------------
-
-        const accessTokenExpiresIn =
-            (
-                process.env
-                    .JWT_ACCESS_EXPIRES_IN ??
-                '15m'
-            ) as StringValue;
-
-        const accessToken =
-            await this.jwtService.signAsync(
-                {
-                    sub:
-                        utilisateur.id,
-
-                    email:
-                        utilisateur.email,
-
-                    role:
-                        utilisateur.role,
-
-                    type:
-                        'access',
-                },
-                {
-                    secret:
-                        process.env
-                            .JWT_ACCESS_SECRET ??
-                        'dev-access-secret-a-remplacer',
-
-                    expiresIn:
-                        accessTokenExpiresIn,
-                },
-            );
-
-
-        // ----------------------------------------------
-        // Configuration Refresh Token
-        // ----------------------------------------------
-
-        const refreshSecret =
-            process.env
-                .JWT_REFRESH_SECRET;
-
-        if (!refreshSecret) {
-            throw new RpcException(
-                'La configuration JWT_REFRESH_SECRET est manquante.',
-            );
-        }
-
-        const refreshTokenExpiresIn =
-            (
-                process.env
-                    .JWT_REFRESH_EXPIRES_IN ??
-                '7d'
-            ) as StringValue;
-
-
-        // ----------------------------------------------
-        // Génération Refresh Token
-        // ----------------------------------------------
-
-        const refreshToken =
-            await this.jwtService.signAsync(
-                {
-                    sub:
-                        utilisateur.id,
-
-                    email:
-                        utilisateur.email,
-
-                    role:
-                        utilisateur.role,
-
-                    type:
-                        'refresh',
-                },
-                {
-                    secret:
-                        refreshSecret,
-
-                    expiresIn:
-                        refreshTokenExpiresIn,
-                },
-            );
-
-
-        // ----------------------------------------------
-        // Récupération expiration du Refresh Token
-        // ----------------------------------------------
-
-        const refreshPayload =
-            this.jwtService.decode(
-                refreshToken,
-            ) as {
-                exp?: number;
-            } | null;
-
-        if (!refreshPayload?.exp) {
-            throw new RpcException(
-                'Impossible de déterminer l’expiration du jeton de rafraîchissement.',
-            );
-        }
-
-        const expiresAt =
-            new Date(
-                refreshPayload.exp *
-                1000,
-            );
-
-
-        // ----------------------------------------------
-        // Hash SHA-256 du Refresh Token
-        // ----------------------------------------------
-
-        const refreshTokenHash =
-            this.hacherRefreshToken(
-                refreshToken,
-            );
-
-
-        // ----------------------------------------------
-        // Sauvegarde dans PostgreSQL
-        // ----------------------------------------------
-
-        await this.prisma
-            .refreshToken
-            .create({
-                data: {
-                    token:
-                        refreshTokenHash,
-
-                    userId:
-                        utilisateur.id,
-
-                    expiresAt,
-                },
-            });
-
-
-        // ----------------------------------------------
-        // Retirer passwordHash de la réponse
-        // ----------------------------------------------
-
-        const {
-            passwordHash,
-            ...utilisateurSansMotDePasse
-        } = utilisateur;
-
-
-        return {
-            utilisateur:
-                utilisateurSansMotDePasse,
-
-            accessToken,
-
-            refreshToken,
-
-            accessTokenExpiresIn:
-                process.env
-                    .JWT_ACCESS_EXPIRES_IN ??
-                '15m',
-
-            refreshTokenExpiresIn:
-                process.env
-                    .JWT_REFRESH_EXPIRES_IN ??
-                '7d',
-
-            message:
-                'Connexion réussie.',
-        };
+    // ----------------------------------------------
+    // Validation prï¿½nom
+    // ----------------------------------------------
+
+    if (!prenom) {
+      throw new RpcException('Le prï¿½nom est obligatoire.');
     }
 
+    // ----------------------------------------------
+    // Validation nom
+    // ----------------------------------------------
 
-    // ==================================================
-    // RAFRAÎCHISSEMENT DE L'ACCESS TOKEN
-    // ==================================================
-
-    async rafraichir(
-        payload: RafraichissementPayload,
-    ) {
-        const refreshToken =
-            payload.refreshToken
-                ?.trim();
-
-
-        // ----------------------------------------------
-        // Vérification présence du token
-        // ----------------------------------------------
-
-        if (!refreshToken) {
-            throw new RpcException(
-                'Le jeton de rafraîchissement est obligatoire.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Secret Refresh Token
-        // ----------------------------------------------
-
-        const refreshSecret =
-            process.env
-                .JWT_REFRESH_SECRET;
-
-        if (!refreshSecret) {
-            throw new RpcException(
-                'La configuration JWT_REFRESH_SECRET est manquante.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérifier signature + expiration JWT
-        // ----------------------------------------------
-
-        let jwtPayload:
-            JwtRefreshPayload;
-
-        try {
-            jwtPayload =
-                await this.jwtService
-                    .verifyAsync<JwtRefreshPayload>(
-                        refreshToken,
-                        {
-                            secret:
-                                refreshSecret,
-                        },
-                    );
-        }
-        catch {
-            throw new RpcException(
-                'Le jeton de rafraîchissement est invalide ou expiré.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérifier type refresh
-        // ----------------------------------------------
-
-        if (
-            jwtPayload.type !==
-            'refresh'
-        ) {
-            throw new RpcException(
-                'Le type de jeton est invalide.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérifier userId
-        // ----------------------------------------------
-
-        const userId =
-            Number(
-                jwtPayload.sub,
-            );
-
-        if (
-            !Number.isInteger(userId) ||
-            userId <= 0
-        ) {
-            throw new RpcException(
-                'Le jeton de rafraîchissement est invalide.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Hash du token reçu
-        // ----------------------------------------------
-
-        const refreshTokenHash =
-            this.hacherRefreshToken(
-                refreshToken,
-            );
-
-
-        // ----------------------------------------------
-        // Recherche dans PostgreSQL
-        // ----------------------------------------------
-
-        const tokenEnregistre =
-            await this.prisma
-                .refreshToken
-                .findUnique({
-                    where: {
-                        token:
-                            refreshTokenHash,
-                    },
-                });
-
-
-        if (!tokenEnregistre) {
-            throw new RpcException(
-                'Le jeton de rafraîchissement est invalide.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérifier propriétaire du token
-        // ----------------------------------------------
-
-        if (
-            tokenEnregistre.userId !==
-            userId
-        ) {
-            throw new RpcException(
-                'Le jeton de rafraîchissement est invalide.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérifier révocation
-        // ----------------------------------------------
-
-        if (
-            tokenEnregistre.revokedAt
-        ) {
-            throw new RpcException(
-                'Le jeton de rafraîchissement a été révoqué.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérifier expiration en base
-        // ----------------------------------------------
-
-        if (
-            tokenEnregistre.expiresAt <=
-            new Date()
-        ) {
-            throw new RpcException(
-                'Le jeton de rafraîchissement est expiré.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Récupérer l'utilisateur
-        // ----------------------------------------------
-
-        const utilisateur =
-            await firstValueFrom(
-                this.usersClient.send<UtilisateurAuthentification | null>(
-                    {
-                        cmd:
-                            'users.findForAuth',
-                    },
-                    {
-                        email:
-                            jwtPayload.email,
-                    },
-                ),
-            );
-
-
-        if (!utilisateur) {
-            throw new RpcException(
-                'Utilisateur introuvable.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérification correspondance utilisateur
-        // ----------------------------------------------
-
-        if (
-            utilisateur.id !==
-            userId
-        ) {
-            throw new RpcException(
-                'Le jeton de rafraîchissement est invalide.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérification utilisateur actif
-        // ----------------------------------------------
-
-        if (!utilisateur.estActif) {
-            throw new RpcException(
-                'Ce compte utilisateur est désactivé.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Générer nouvel Access Token
-        // ----------------------------------------------
-
-        const accessTokenExpiresIn =
-            (
-                process.env
-                    .JWT_ACCESS_EXPIRES_IN ??
-                '15m'
-            ) as StringValue;
-
-        const accessToken =
-            await this.jwtService.signAsync(
-                {
-                    sub:
-                        utilisateur.id,
-
-                    email:
-                        utilisateur.email,
-
-                    role:
-                        utilisateur.role,
-
-                    type:
-                        'access',
-                },
-                {
-                    secret:
-                        process.env
-                            .JWT_ACCESS_SECRET ??
-                        'dev-access-secret-a-remplacer',
-
-                    expiresIn:
-                        accessTokenExpiresIn,
-                },
-            );
-
-
-        return {
-            accessToken,
-
-            accessTokenExpiresIn:
-                process.env
-                    .JWT_ACCESS_EXPIRES_IN ??
-                '15m',
-
-            message:
-                'Jeton d’accès renouvelé avec succès.',
-        };
+    if (!nom) {
+      throw new RpcException('Le nom est obligatoire.');
     }
 
+    // ----------------------------------------------
+    // Validation mot de passe
+    // ----------------------------------------------
 
-    // ==================================================
-    // DÉCONNEXION
-    // ==================================================
-
-    async deconnecter(
-        payload: DeconnexionPayload,
-    ) {
-        const refreshToken =
-            payload.refreshToken
-                ?.trim();
-
-
-        // ----------------------------------------------
-        // Vérification présence du token
-        // ----------------------------------------------
-
-        if (!refreshToken) {
-            throw new RpcException(
-                'Le jeton de rafraîchissement est obligatoire.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Hash du Refresh Token
-        // ----------------------------------------------
-
-        const refreshTokenHash =
-            this.hacherRefreshToken(
-                refreshToken,
-            );
-
-
-        // ----------------------------------------------
-        // Recherche du token en base
-        // ----------------------------------------------
-
-        const tokenEnregistre =
-            await this.prisma
-                .refreshToken
-                .findUnique({
-                    where: {
-                        token:
-                            refreshTokenHash,
-                    },
-                });
-
-
-        if (!tokenEnregistre) {
-            throw new RpcException(
-                'Le jeton de rafraîchissement est invalide.',
-            );
-        }
-
-
-        // ----------------------------------------------
-        // Vérifier s'il est déjà révoqué
-        // ----------------------------------------------
-
-        if (tokenEnregistre.revokedAt) {
-            return {
-                message:
-                    'Session déjà déconnectée.',
-            };
-        }
-
-
-        // ----------------------------------------------
-        // Révoquer le Refresh Token
-        // ----------------------------------------------
-
-        await this.prisma
-            .refreshToken
-            .update({
-                where: {
-                    token:
-                        refreshTokenHash,
-                },
-
-                data: {
-                    revokedAt:
-                        new Date(),
-                },
-            });
-
-
-        return {
-            message:
-                'Déconnexion réussie.',
-        };
+    if (typeof password !== 'string' || password.length < 8) {
+      throw new RpcException(
+        'Le mot de passe doit contenir au moins 8 caractï¿½res.',
+      );
     }
 
+    // ----------------------------------------------
+    // Hash bcrypt
+    // ----------------------------------------------
 
-    // ==================================================
-    // HASH DU REFRESH TOKEN
-    // ==================================================
+    const passwordHash = await bcrypt.hash(password, this.nombreRounds);
 
-    private hacherRefreshToken(
-        token: string,
-    ): string {
-        return createHash(
-            'sha256',
-        )
-            .update(token)
-            .digest('hex');
+    // ----------------------------------------------
+    // Crï¿½ation utilisateur
+    // ----------------------------------------------
+
+    const reponse = await firstValueFrom(
+      this.usersClient.send(
+        {
+          cmd: 'users.create',
+        },
+        {
+          email,
+          prenom,
+          nom,
+          passwordHash,
+          displayName,
+        },
+      ),
+    );
+
+    return {
+      ...reponse,
+
+      message: 'Compte crï¿½ï¿½ avec succï¿½s.',
+    };
+  }
+
+  // ==================================================
+  // CONNEXION
+  // ==================================================
+
+  async connecter(payload: ConnexionPayload) {
+    const email = payload.email?.trim().toLowerCase();
+
+    const password = payload.password;
+
+    // ----------------------------------------------
+    // Validation email
+    // ----------------------------------------------
+
+    if (!email) {
+      throw new RpcException('Lï¿½adresse courriel est obligatoire.');
     }
+
+    const formatEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!formatEmail.test(email)) {
+      throw new RpcException('Lï¿½adresse courriel est invalide.');
+    }
+
+    // ----------------------------------------------
+    // Validation mot de passe
+    // ----------------------------------------------
+
+    if (typeof password !== 'string' || !password) {
+      throw new RpcException('Le mot de passe est obligatoire.');
+    }
+
+    // ----------------------------------------------
+    // Recherche utilisateur
+    // ----------------------------------------------
+
+    const utilisateur = await firstValueFrom(
+      this.usersClient.send<UtilisateurAuthentification | null>(
+        {
+          cmd: 'users.findForAuth',
+        },
+        {
+          email,
+        },
+      ),
+    );
+
+    if (!utilisateur) {
+      throw new RpcException('Adresse courriel ou mot de passe incorrect.');
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rification compte actif
+    // ----------------------------------------------
+
+    if (!utilisateur.estActif) {
+      throw new RpcException('Ce compte utilisateur est dï¿½sactivï¿½.');
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rification hash
+    // ----------------------------------------------
+
+    if (!utilisateur.passwordHash) {
+      throw new RpcException(
+        'Impossible de vï¿½rifier les informations de connexion.',
+      );
+    }
+
+    // ----------------------------------------------
+    // Comparaison bcrypt
+    // ----------------------------------------------
+
+    const motDePasseValide = await bcrypt.compare(
+      password,
+      utilisateur.passwordHash,
+    );
+
+    if (!motDePasseValide) {
+      throw new RpcException('Adresse courriel ou mot de passe incorrect.');
+    }
+
+    // ----------------------------------------------
+    // Mise ï¿½ jour de la derniï¿½re connexion
+    // ----------------------------------------------
+
+    await firstValueFrom(
+      this.usersClient.send(
+        {
+          cmd: 'users.updateLastLogin',
+        },
+        {
+          id: utilisateur.id,
+        },
+      ),
+    );
+
+    // ----------------------------------------------
+    // Gï¿½nï¿½ration Access Token
+    // ----------------------------------------------
+
+    const accessTokenExpiresIn = (process.env.JWT_ACCESS_EXPIRES_IN ??
+      '15m') as StringValue;
+
+    const accessToken = await this.jwtService.signAsync(
+      {
+        sub: utilisateur.id,
+
+        email: utilisateur.email,
+
+        role: utilisateur.role,
+
+        type: 'access',
+      },
+      {
+        secret:
+          process.env.JWT_ACCESS_SECRET ?? 'dev-access-secret-a-remplacer',
+
+        expiresIn: accessTokenExpiresIn,
+      },
+    );
+
+    // ----------------------------------------------
+    // Configuration Refresh Token
+    // ----------------------------------------------
+
+    const refreshSecret = process.env.JWT_REFRESH_SECRET;
+
+    if (!refreshSecret) {
+      throw new RpcException(
+        'La configuration JWT_REFRESH_SECRET est manquante.',
+      );
+    }
+
+    const refreshTokenExpiresIn = (process.env.JWT_REFRESH_EXPIRES_IN ??
+      '7d') as StringValue;
+
+    // ----------------------------------------------
+    // Gï¿½nï¿½ration Refresh Token
+    // ----------------------------------------------
+
+    const refreshToken = await this.jwtService.signAsync(
+      {
+        sub: utilisateur.id,
+
+        email: utilisateur.email,
+
+        role: utilisateur.role,
+
+        type: 'refresh',
+      },
+      {
+        secret: refreshSecret,
+
+        expiresIn: refreshTokenExpiresIn,
+      },
+    );
+
+    // ----------------------------------------------
+    // Rï¿½cupï¿½ration expiration du Refresh Token
+    // ----------------------------------------------
+
+    const refreshPayload = this.jwtService.decode(refreshToken);
+
+    if (!refreshPayload?.exp) {
+      throw new RpcException(
+        'Impossible de dï¿½terminer lï¿½expiration du jeton de rafraï¿½chissement.',
+      );
+    }
+
+    const expiresAt = new Date(refreshPayload.exp * 1000);
+
+    // ----------------------------------------------
+    // Hash SHA-256 du Refresh Token
+    // ----------------------------------------------
+
+    const refreshTokenHash = this.hacherRefreshToken(refreshToken);
+
+    // ----------------------------------------------
+    // Sauvegarde dans PostgreSQL
+    // ----------------------------------------------
+
+    await this.prisma.refreshToken.create({
+      data: {
+        token: refreshTokenHash,
+
+        userId: utilisateur.id,
+
+        expiresAt,
+      },
+    });
+
+    // ----------------------------------------------
+    // Retirer passwordHash de la rï¿½ponse
+    // ----------------------------------------------
+
+    const { passwordHash, ...utilisateurSansMotDePasse } = utilisateur;
+
+    return {
+      utilisateur: utilisateurSansMotDePasse,
+
+      accessToken,
+
+      refreshToken,
+
+      accessTokenExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? '15m',
+
+      refreshTokenExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',
+
+      message: 'Connexion rï¿½ussie.',
+    };
+  }
+
+  // ==================================================
+  // RAFRAï¿½CHISSEMENT DE L'ACCESS TOKEN
+  // ==================================================
+
+  async rafraichir(payload: RafraichissementPayload) {
+    const refreshToken = payload.refreshToken?.trim();
+
+    // ----------------------------------------------
+    // Vï¿½rification prï¿½sence du token
+    // ----------------------------------------------
+
+    if (!refreshToken) {
+      throw new RpcException('Le jeton de rafraï¿½chissement est obligatoire.');
+    }
+
+    // ----------------------------------------------
+    // Secret Refresh Token
+    // ----------------------------------------------
+
+    const refreshSecret = process.env.JWT_REFRESH_SECRET;
+
+    if (!refreshSecret) {
+      throw new RpcException(
+        'La configuration JWT_REFRESH_SECRET est manquante.',
+      );
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rifier signature + expiration JWT
+    // ----------------------------------------------
+
+    let jwtPayload: JwtRefreshPayload;
+
+    try {
+      jwtPayload = await this.jwtService.verifyAsync<JwtRefreshPayload>(
+        refreshToken,
+        {
+          secret: refreshSecret,
+        },
+      );
+    } catch {
+      throw new RpcException(
+        'Le jeton de rafraï¿½chissement est invalide ou expirï¿½.',
+      );
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rifier type refresh
+    // ----------------------------------------------
+
+    if (jwtPayload.type !== 'refresh') {
+      throw new RpcException('Le type de jeton est invalide.');
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rifier userId
+    // ----------------------------------------------
+
+    const userId = Number(jwtPayload.sub);
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+      throw new RpcException('Le jeton de rafraï¿½chissement est invalide.');
+    }
+
+    // ----------------------------------------------
+    // Hash du token reï¿½u
+    // ----------------------------------------------
+
+    const refreshTokenHash = this.hacherRefreshToken(refreshToken);
+
+    // ----------------------------------------------
+    // Recherche dans PostgreSQL
+    // ----------------------------------------------
+
+    const tokenEnregistre = await this.prisma.refreshToken.findUnique({
+      where: {
+        token: refreshTokenHash,
+      },
+    });
+
+    if (!tokenEnregistre) {
+      throw new RpcException('Le jeton de rafraï¿½chissement est invalide.');
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rifier propriï¿½taire du token
+    // ----------------------------------------------
+
+    if (tokenEnregistre.userId !== userId) {
+      throw new RpcException('Le jeton de rafraï¿½chissement est invalide.');
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rifier rï¿½vocation
+    // ----------------------------------------------
+
+    if (tokenEnregistre.revokedAt) {
+      throw new RpcException('Le jeton de rafraï¿½chissement a ï¿½tï¿½ rï¿½voquï¿½.');
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rifier expiration en base
+    // ----------------------------------------------
+
+    if (tokenEnregistre.expiresAt <= new Date()) {
+      throw new RpcException('Le jeton de rafraï¿½chissement est expirï¿½.');
+    }
+
+    // ----------------------------------------------
+    // Rï¿½cupï¿½rer l'utilisateur
+    // ----------------------------------------------
+
+    const utilisateur = await firstValueFrom(
+      this.usersClient.send<UtilisateurAuthentification | null>(
+        {
+          cmd: 'users.findForAuth',
+        },
+        {
+          email: jwtPayload.email,
+        },
+      ),
+    );
+
+    if (!utilisateur) {
+      throw new RpcException('Utilisateur introuvable.');
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rification correspondance utilisateur
+    // ----------------------------------------------
+
+    if (utilisateur.id !== userId) {
+      throw new RpcException('Le jeton de rafraï¿½chissement est invalide.');
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rification utilisateur actif
+    // ----------------------------------------------
+
+    if (!utilisateur.estActif) {
+      throw new RpcException('Ce compte utilisateur est dï¿½sactivï¿½.');
+    }
+
+    // ----------------------------------------------
+    // Gï¿½nï¿½rer nouvel Access Token
+    // ----------------------------------------------
+
+    const accessTokenExpiresIn = (process.env.JWT_ACCESS_EXPIRES_IN ??
+      '15m') as StringValue;
+
+    const accessToken = await this.jwtService.signAsync(
+      {
+        sub: utilisateur.id,
+
+        email: utilisateur.email,
+
+        role: utilisateur.role,
+
+        type: 'access',
+      },
+      {
+        secret:
+          process.env.JWT_ACCESS_SECRET ?? 'dev-access-secret-a-remplacer',
+
+        expiresIn: accessTokenExpiresIn,
+      },
+    );
+
+    return {
+      accessToken,
+
+      accessTokenExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? '15m',
+
+      message: 'Jeton dï¿½accï¿½s renouvelï¿½ avec succï¿½s.',
+    };
+  }
+
+  // ==================================================
+  // Dï¿½CONNEXION
+  // ==================================================
+
+  async deconnecter(payload: DeconnexionPayload) {
+    const refreshToken = payload.refreshToken?.trim();
+
+    // ----------------------------------------------
+    // Vï¿½rification prï¿½sence du token
+    // ----------------------------------------------
+
+    if (!refreshToken) {
+      throw new RpcException('Le jeton de rafraï¿½chissement est obligatoire.');
+    }
+
+    // ----------------------------------------------
+    // Hash du Refresh Token
+    // ----------------------------------------------
+
+    const refreshTokenHash = this.hacherRefreshToken(refreshToken);
+
+    // ----------------------------------------------
+    // Recherche du token en base
+    // ----------------------------------------------
+
+    const tokenEnregistre = await this.prisma.refreshToken.findUnique({
+      where: {
+        token: refreshTokenHash,
+      },
+    });
+
+    if (!tokenEnregistre) {
+      throw new RpcException('Le jeton de rafraï¿½chissement est invalide.');
+    }
+
+    // ----------------------------------------------
+    // Vï¿½rifier s'il est dï¿½jï¿½ rï¿½voquï¿½
+    // ----------------------------------------------
+
+    if (tokenEnregistre.revokedAt) {
+      return {
+        message: 'Session dï¿½jï¿½ dï¿½connectï¿½e.',
+      };
+    }
+
+    // ----------------------------------------------
+    // Rï¿½voquer le Refresh Token
+    // ----------------------------------------------
+
+    await this.prisma.refreshToken.update({
+      where: {
+        token: refreshTokenHash,
+      },
+
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+
+    return {
+      message: 'Dï¿½connexion rï¿½ussie.',
+    };
+  }
+
+  // ==================================================
+  // HASH DU REFRESH TOKEN
+  // ==================================================
+
+  private hacherRefreshToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+  }
 }

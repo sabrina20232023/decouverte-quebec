@@ -2,379 +2,361 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../common/generated/prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
-// Statuts autorisés dans les réponses publiques. Les images historiques
-// NON_EVALUEE restent visibles provisoirement, jusqu'à leur audit.
-const STATUTS_IMAGES_PUBLIQUES = [
-    'NON_EVALUEE',
-    'AUTO',
-    'VERIFIEE',
-] as const;
+// Statuts autorisï¿½s dans les rï¿½ponses publiques. Les images historiques
+// NON_EVALUEE restent visibles provisoirement, jusqu'ï¿½ leur audit.
+const STATUTS_IMAGES_PUBLIQUES = ['NON_EVALUEE', 'AUTO', 'VERIFIEE'] as const;
 
 /**
- * Miniature publique d'un lieu : la première image publiable.
+ * Miniature publique d'un lieu : la premiï¿½re image publiable.
  *
  * - Lieu historique sans AUCUNE ligne PlaceImage : on conserve sa miniature
  *   existante (Place.thumbnailUrl) pour qu'il ne perde pas son image avant
  *   l'audit.
- * - Lieu qui possède des images mais aucune publiable (A_VERIFIER, REJETEE) :
- *   aucune miniature n'est exposée, même si Place.thumbnailUrl est renseigné,
- *   car cette valeur peut provenir d'une recherche non validée.
+ * - Lieu qui possï¿½de des images mais aucune publiable (A_VERIFIER, REJETEE) :
+ *   aucune miniature n'est exposï¿½e, mï¿½me si Place.thumbnailUrl est renseignï¿½,
+ *   car cette valeur peut provenir d'une recherche non validï¿½e.
  */
 function miniaturePublique(lieu: {
-    thumbnailUrl: string | null;
-    images: Array<{ url: string }>;
-    _count: { images: number };
+  thumbnailUrl: string | null;
+  images: Array<{ url: string }>;
+  _count: { images: number };
 }): string | null {
-    return (
-        lieu.images[0]?.url ??
-        (lieu._count.images === 0 ? lieu.thumbnailUrl : null)
-    );
+  return (
+    lieu.images[0]?.url ?? (lieu._count.images === 0 ? lieu.thumbnailUrl : null)
+  );
 }
 
 interface PlacesFilters {
-    recherche?: string;
-    province?: string;
-    region?: string;
-    categorie?: string;
-    activite?: string;
-    ville?: string;
-    estVedette?: boolean;
-    page?: number;
-    limit?: number;
-    tri?: 'nom' | 'ville' | 'createdAt';
-    ordre?: 'asc' | 'desc';
+  recherche?: string;
+  province?: string;
+  region?: string;
+  categorie?: string;
+  activite?: string;
+  ville?: string;
+  estVedette?: boolean;
+  page?: number;
+  limit?: number;
+  tri?: 'nom' | 'ville' | 'createdAt';
+  ordre?: 'asc' | 'desc';
 }
 
 @Injectable()
 export class PlacesServiceService {
-    constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
-    async findAll(filters: PlacesFilters = {}) {
-        const {
-            recherche,
-            province,
-            region,
-            categorie,
-            activite,
-            ville,
+  async findAll(filters: PlacesFilters = {}) {
+    const {
+      recherche,
+      province,
+      region,
+      categorie,
+      activite,
+      ville,
+      estVedette,
+      page = 1,
+      limit = 10,
+      tri = 'nom',
+      ordre = 'asc',
+    } = filters;
+
+    const pageValide = Math.max(1, Number(page) || 1);
+    const limitValide = Math.min(50, Math.max(1, Number(limit) || 10));
+
+    const where: Prisma.PlaceWhereInput = {
+      estActif: true,
+
+      ...(recherche
+        ? {
+            OR: [
+              {
+                nom: {
+                  contains: recherche,
+                  mode: 'insensitive',
+                },
+              },
+              {
+                ville: {
+                  contains: recherche,
+                  mode: 'insensitive',
+                },
+              },
+              {
+                resume: {
+                  contains: recherche,
+                  mode: 'insensitive',
+                },
+              },
+              {
+                description: {
+                  contains: recherche,
+                  mode: 'insensitive',
+                },
+              },
+            ],
+          }
+        : {}),
+
+      // province et region se combinent dans UNE seule condition :
+      // deux propriï¿½tï¿½s ï¿½ region ï¿½ se seraient ï¿½crasï¿½es.
+      ...(province || region
+        ? {
+            region: {
+              ...(province ? { province: { slug: province } } : {}),
+              ...(region ? { slug: region } : {}),
+            },
+          }
+        : {}),
+
+      ...(categorie
+        ? {
+            category: {
+              slug: categorie,
+            },
+          }
+        : {}),
+
+      ...(activite
+        ? {
+            placeActivities: {
+              some: {
+                activity: {
+                  slug: activite,
+                },
+              },
+            },
+          }
+        : {}),
+
+      ...(ville
+        ? {
+            ville: {
+              equals: ville,
+              mode: 'insensitive',
+            },
+          }
+        : {}),
+
+      ...(typeof estVedette === 'boolean'
+        ? {
             estVedette,
-            page = 1,
-            limit = 10,
-            tri = 'nom',
-            ordre = 'asc',
-        } = filters;
+          }
+        : {}),
+    };
 
-        const pageValide = Math.max(1, Number(page) || 1);
-        const limitValide = Math.min(50, Math.max(1, Number(limit) || 10));
+    const skip = (pageValide - 1) * limitValide;
 
-        const where: Prisma.PlaceWhereInput = {
-            estActif: true,
+    // Tri par dï¿½faut (nom croissant) : les lieux qui ont des photos passent
+    // en premier, puis l'ordre alphabï¿½tique. Un tri demandï¿½ explicitement
+    // (ville, date, ordre dï¿½croissant) reste strictement celui demandï¿½.
+    const photosEnPremier = tri === 'nom' && ordre === 'asc';
 
-            ...(recherche
-                ? {
-                    OR: [
-                        {
-                            nom: {
-                                contains: recherche,
-                                mode: 'insensitive',
-                            },
-                        },
-                        {
-                            ville: {
-                                contains: recherche,
-                                mode: 'insensitive',
-                            },
-                        },
-                        {
-                            resume: {
-                                contains: recherche,
-                                mode: 'insensitive',
-                            },
-                        },
-                        {
-                            description: {
-                                contains: recherche,
-                                mode: 'insensitive',
-                            },
-                        },
-                    ],
-                }
-                : {}),
+    const orderBy: Prisma.PlaceOrderByWithRelationInput[] = [
+      ...(photosEnPremier ? [{ images: { _count: 'desc' as const } }] : []),
+      { [tri]: ordre },
+    ];
 
-            // province et region se combinent dans UNE seule condition :
-            // deux propriétés « region » se seraient écrasées.
-            ...(province || region
-                ? {
-                    region: {
-                        ...(province
-                            ? { province: { slug: province } }
-                            : {}),
-                        ...(region ? { slug: region } : {}),
-                    },
-                }
-                : {}),
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.place.findMany({
+        where,
+        select: {
+          id: true,
+          nom: true,
+          slug: true,
+          resume: true,
+          ville: true,
+          latitude: true,
+          longitude: true,
+          // Lue uniquement pour les lieux historiques sans image
+          // enregistrï¿½e (voir miniaturePublique).
+          thumbnailUrl: true,
+          estGratuit: true,
+          note: true,
+          nombreAvis: true,
+          estVedette: true,
 
-            ...(categorie
-                ? {
-                    category: {
-                        slug: categorie,
-                    },
-                }
-                : {}),
+          _count: { select: { images: true } },
 
-            ...(activite
-                ? {
-                    placeActivities: {
-                        some: {
-                            activity: {
-                                slug: activite,
-                            },
-                        },
-                    },
-                }
-                : {}),
-
-            ...(ville
-                ? {
-                    ville: {
-                        equals: ville,
-                        mode: 'insensitive',
-                    },
-                }
-                : {}),
-
-            ...(typeof estVedette === 'boolean'
-                ? {
-                    estVedette,
-                }
-                : {}),
-        };
-
-        const skip = (pageValide - 1) * limitValide;
-
-        // Tri par défaut (nom croissant) : les lieux qui ont des photos passent
-        // en premier, puis l'ordre alphabétique. Un tri demandé explicitement
-        // (ville, date, ordre décroissant) reste strictement celui demandé.
-        const photosEnPremier = tri === 'nom' && ordre === 'asc';
-
-        const orderBy: Prisma.PlaceOrderByWithRelationInput[] = [
-            ...(photosEnPremier
-                ? [{ images: { _count: 'desc' as const } }]
-                : []),
-            { [tri]: ordre },
-        ];
-
-        const [data, total] = await this.prisma.$transaction([
-            this.prisma.place.findMany({
-                where,
+          region: {
+            select: {
+              id: true,
+              nom: true,
+              slug: true,
+              province: {
                 select: {
-                    id: true,
-                    nom: true,
-                    slug: true,
-                    resume: true,
-                    ville: true,
-                    latitude: true,
-                    longitude: true,
-                    // Lue uniquement pour les lieux historiques sans image
-                    // enregistrée (voir miniaturePublique).
-                    thumbnailUrl: true,
-                    estGratuit: true,
-                    note: true,
-                    nombreAvis: true,
-                    estVedette: true,
-
-                    _count: { select: { images: true } },
-
-                    region: {
-                        select: {
-                            id: true,
-                            nom: true,
-                            slug: true,
-                            province: {
-                                select: {
-                                    id: true,
-                                    nom: true,
-                                    code: true,
-                                    slug: true,
-                                },
-                            },
-                        },
-                    },
-
-                    category: {
-                        select: {
-                            id: true,
-                            nom: true,
-                            slug: true,
-                            icone: true,
-                        },
-                    },
-
-                    images: {
-                        where: {
-                            statut: { in: [...STATUTS_IMAGES_PUBLIQUES] },
-                        },
-                        orderBy: [
-                            { estImagePrincipale: 'desc' },
-                            { ordre: 'asc' },
-                        ],
-                        take: 1,
-                        select: {
-                            id: true,
-                            url: true,
-                            titre: true,
-                            altText: true,
-                        },
-                    },
-
-                    placeActivities: {
-                        orderBy: {
-                            ordre: 'asc',
-                        },
-                        select: {
-                            ordre: true,
-                            activity: {
-                                select: {
-                                    id: true,
-                                    nom: true,
-                                    slug: true,
-                                    icone: true,
-                                },
-                            },
-                        },
-                    },
+                  id: true,
+                  nom: true,
+                  code: true,
+                  slug: true,
                 },
-                orderBy,
-                skip,
-                take: limitValide,
-            }),
-
-            this.prisma.place.count({
-                where,
-            }),
-        ]);
-
-        // Ne jamais publier thumbnailUrl directement depuis Place : une
-        // recherche Commons non validée pourrait l'avoir renseigné.
-        // On utilise une image enregistrée avec un statut publiable.
-        const dataPubliques = data.map(({ _count, ...lieu }) => ({
-            ...lieu,
-            thumbnailUrl: miniaturePublique({ ...lieu, _count }),
-            images: lieu.images.slice(0, 1),
-        }));
-
-        return {
-            data: dataPubliques,
-            pagination: {
-                page: pageValide,
-                limit: limitValide,
-                total,
-                totalPages: Math.ceil(total / limitValide),
-                hasPreviousPage: pageValide > 1,
-                hasNextPage: pageValide * limitValide < total,
+              },
             },
-        };
-    }
+          },
 
-    async findOne(id: number) {
-        const lieu = await this.prisma.place.findFirst({
+          category: {
+            select: {
+              id: true,
+              nom: true,
+              slug: true,
+              icone: true,
+            },
+          },
+
+          images: {
             where: {
-                id,
-                estActif: true,
+              statut: { in: [...STATUTS_IMAGES_PUBLIQUES] },
             },
-            include: {
-                region: {
-                    include: {
-                        province: true,
-                    },
-                },
-                category: true,
-                _count: { select: { images: true } },
-                images: {
-                    where: {
-                        statut: { in: [...STATUTS_IMAGES_PUBLIQUES] },
-                    },
-                    orderBy: [
-                        { estImagePrincipale: 'desc' },
-                        { ordre: 'asc' },
-                    ],
-                },
-                links: {
-                    orderBy: {
-                        ordre: 'asc',
-                    },
-                },
-                placeActivities: {
-                    orderBy: {
-                        ordre: 'asc',
-                    },
-                    include: {
-                        activity: true,
-                    },
-                },
+            orderBy: [{ estImagePrincipale: 'desc' }, { ordre: 'asc' }],
+            take: 1,
+            select: {
+              id: true,
+              url: true,
+              titre: true,
+              altText: true,
             },
-        });
+          },
 
-        if (!lieu) {
-            return null;
-        }
+          placeActivities: {
+            orderBy: {
+              ordre: 'asc',
+            },
+            select: {
+              ordre: true,
+              activity: {
+                select: {
+                  id: true,
+                  nom: true,
+                  slug: true,
+                  icone: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy,
+        skip,
+        take: limitValide,
+      }),
 
-        const { _count, ...reste } = lieu;
+      this.prisma.place.count({
+        where,
+      }),
+    ]);
 
-        return {
-            ...reste,
-            thumbnailUrl: miniaturePublique(lieu),
-        };
+    // Ne jamais publier thumbnailUrl directement depuis Place : une
+    // recherche Commons non validï¿½e pourrait l'avoir renseignï¿½.
+    // On utilise une image enregistrï¿½e avec un statut publiable.
+    const dataPubliques = data.map(({ _count, ...lieu }) => ({
+      ...lieu,
+      thumbnailUrl: miniaturePublique({ ...lieu, _count }),
+      images: lieu.images.slice(0, 1),
+    }));
+
+    return {
+      data: dataPubliques,
+      pagination: {
+        page: pageValide,
+        limit: limitValide,
+        total,
+        totalPages: Math.ceil(total / limitValide),
+        hasPreviousPage: pageValide > 1,
+        hasNextPage: pageValide * limitValide < total,
+      },
+    };
+  }
+
+  async findOne(id: number) {
+    const lieu = await this.prisma.place.findFirst({
+      where: {
+        id,
+        estActif: true,
+      },
+      include: {
+        region: {
+          include: {
+            province: true,
+          },
+        },
+        category: true,
+        _count: { select: { images: true } },
+        images: {
+          where: {
+            statut: { in: [...STATUTS_IMAGES_PUBLIQUES] },
+          },
+          orderBy: [{ estImagePrincipale: 'desc' }, { ordre: 'asc' }],
+        },
+        links: {
+          orderBy: {
+            ordre: 'asc',
+          },
+        },
+        placeActivities: {
+          orderBy: {
+            ordre: 'asc',
+          },
+          include: {
+            activity: true,
+          },
+        },
+      },
+    });
+
+    if (!lieu) {
+      return null;
     }
 
-    async findBySlug(slug: string) {
-        const lieu = await this.prisma.place.findFirst({
-            where: {
-                slug,
-                estActif: true,
-            },
-            include: {
-                region: {
-                    include: {
-                        province: true,
-                    },
-                },
-                category: true,
-                _count: { select: { images: true } },
-                images: {
-                    where: {
-                        statut: { in: [...STATUTS_IMAGES_PUBLIQUES] },
-                    },
-                    orderBy: [
-                        { estImagePrincipale: 'desc' },
-                        { ordre: 'asc' },
-                    ],
-                },
-                links: {
-                    orderBy: {
-                        ordre: 'asc',
-                    },
-                },
-                placeActivities: {
-                    orderBy: {
-                        ordre: 'asc',
-                    },
-                    include: {
-                        activity: true,
-                    },
-                },
-            },
-        });
+    const { _count, ...reste } = lieu;
 
-        if (!lieu) {
-            return null;
-        }
+    return {
+      ...reste,
+      thumbnailUrl: miniaturePublique(lieu),
+    };
+  }
 
-        const { _count, ...reste } = lieu;
+  async findBySlug(slug: string) {
+    const lieu = await this.prisma.place.findFirst({
+      where: {
+        slug,
+        estActif: true,
+      },
+      include: {
+        region: {
+          include: {
+            province: true,
+          },
+        },
+        category: true,
+        _count: { select: { images: true } },
+        images: {
+          where: {
+            statut: { in: [...STATUTS_IMAGES_PUBLIQUES] },
+          },
+          orderBy: [{ estImagePrincipale: 'desc' }, { ordre: 'asc' }],
+        },
+        links: {
+          orderBy: {
+            ordre: 'asc',
+          },
+        },
+        placeActivities: {
+          orderBy: {
+            ordre: 'asc',
+          },
+          include: {
+            activity: true,
+          },
+        },
+      },
+    });
 
-        return {
-            ...reste,
-            thumbnailUrl: miniaturePublique(lieu),
-        };
+    if (!lieu) {
+      return null;
     }
+
+    const { _count, ...reste } = lieu;
+
+    return {
+      ...reste,
+      thumbnailUrl: miniaturePublique(lieu),
+    };
+  }
 }

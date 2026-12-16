@@ -1,10 +1,10 @@
 import { HttpService } from '@nestjs/axios';
 import {
-    BadGatewayException,
-    BadRequestException,
-    Injectable,
-    InternalServerErrorException,
-    Logger,
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
@@ -15,98 +15,98 @@ import { Prisma } from '../../common/generated/prisma/client';
 
 /*
  * ------------------------------------------------------------------
- * MIGRATION : One Call 3.0 (payant, nécessite un abonnement séparé)
+ * MIGRATION : One Call 3.0 (payant, nï¿½cessite un abonnement sï¿½parï¿½)
  * -> API gratuites classiques :
- *      - /data/2.5/weather   (météo actuelle)
- *      - /data/2.5/forecast  (prévisions 3h, 5 jours max)
+ *      - /data/2.5/weather   (mï¿½tï¿½o actuelle)
+ *      - /data/2.5/forecast  (prï¿½visions 3h, 5 jours max)
  *
- * Différences importantes par rapport à One Call 3.0 :
+ * Diffï¿½rences importantes par rapport ï¿½ One Call 3.0 :
  * 1. Le champ "timezone" n'est plus un nom IANA ("America/Toronto")
- *    mais un décalage en secondes par rapport à UTC. Toutes les
- *    dates sont donc formatées manuellement à partir de ce décalage
- *    plutôt qu'avec Intl.DateTimeFormat + timeZone nommée.
+ *    mais un dï¿½calage en secondes par rapport ï¿½ UTC. Toutes les
+ *    dates sont donc formatï¿½es manuellement ï¿½ partir de ce dï¿½calage
+ *    plutï¿½t qu'avec Intl.DateTimeFormat + timeZone nommï¿½e.
  *
- * 2. /forecast ne fournit pas de prévisions quotidiennes toutes
+ * 2. /forecast ne fournit pas de prï¿½visions quotidiennes toutes
  *    faites : il renvoie un point toutes les 3 heures, sur 5 jours
- *    maximum (40 points). On reconstruit donc des journées en
+ *    maximum (40 points). On reconstruit donc des journï¿½es en
  *    regroupant ces points par date locale.
  *
  * 3. L'indice UV n'est pas disponible sur ces endpoints gratuits :
- *    indiceUV est toujours retourné à null.
+ *    indiceUV est toujours retournï¿½ ï¿½ null.
  *
  * 4. Le lever/coucher du soleil n'est fourni par l'API que pour la
- *    journée courante (dans /weather). Il n'existe pas de valeur
- *    équivalente par jour dans /forecast : leverSoleil/coucherSoleil
- *    valent donc null pour les prévisions futures.
+ *    journï¿½e courante (dans /weather). Il n'existe pas de valeur
+ *    ï¿½quivalente par jour dans /forecast : leverSoleil/coucherSoleil
+ *    valent donc null pour les prï¿½visions futures.
  *
  * ARCHITECTURE DU SERVICE :
  * - obtenirPrevisions() et obtenirMeteoComplete() fonctionnent avec
  *   latitude/longitude.
- * - placeId est OPTIONNEL et sert uniquement à activer le cache.
+ * - placeId est OPTIONNEL et sert uniquement ï¿½ activer le cache.
  *
  *   placeId absent/invalide :
- *      -> appel direct à OpenWeather.
+ *      -> appel direct ï¿½ OpenWeather.
  *
  *   placeId valide :
- *      -> vérification du cache Prisma ;
+ *      -> vï¿½rification du cache Prisma ;
  *      -> sinon OpenWeather ;
  *      -> puis sauvegarde du cache.
  *
  * CACHE PRISMA :
- * - Le cache concerne uniquement les prévisions.
- * - Clé : (placeId, datePrevision).
- * - Durée : 10 minutes.
- * - donneesCompletes stocke le DTO complet afin que la réponse
- *   provenant du cache soit identique à une réponse fraîche.
+ * - Le cache concerne uniquement les prï¿½visions.
+ * - Clï¿½ : (placeId, datePrevision).
+ * - Durï¿½e : 10 minutes.
+ * - donneesCompletes stocke le DTO complet afin que la rï¿½ponse
+ *   provenant du cache soit identique ï¿½ une rï¿½ponse fraï¿½che.
  *
  *   Prisma.InputJsonValue exige une valeur JSON "pure" (objets,
- *   tableaux, string, number, boolean, null) — pas un type
- *   TypeScript avec des interfaces imbriquées comme
+ *   tableaux, string, number, boolean, null) ï¿½ pas un type
+ *   TypeScript avec des interfaces imbriquï¿½es comme
  *   PrevisionJournaliereResponse. JSON.parse(JSON.stringify(...))
- *   convertit le DTO typé en valeur JSON brute avant de la caster
+ *   convertit le DTO typï¿½ en valeur JSON brute avant de la caster
  *   en Prisma.InputJsonValue, ce qui satisfait le compilateur.
  *
  * LOGS (Weather 1) :
  * - [CACHE BYPASS] : placeId absent/invalide, appel direct.
- * - [CACHE CHECK]  : recherche en cache lancée pour un placeId valide.
- * - [CACHE HIT]    : prévisions trouvées et servies depuis Prisma.
- * - [CACHE MISS]   : rien en cache (absent ou expiré) pour ce placeId.
+ * - [CACHE CHECK]  : recherche en cache lancï¿½e pour un placeId valide.
+ * - [CACHE HIT]    : prï¿½visions trouvï¿½es et servies depuis Prisma.
+ * - [CACHE MISS]   : rien en cache (absent ou expirï¿½) pour ce placeId.
  * - [OPENWEATHER]  : appel sortant vers l'API OpenWeather.
- * - [CACHE SAVE]   : début de l'écriture du cache.
- * - [CACHE SAVE END] : fin du traitement d'écriture (que chaque
- *   upsert individuel ait réussi ou non — voir sauvegarderPrevisionsEnCache).
+ * - [CACHE SAVE]   : dï¿½but de l'ï¿½criture du cache.
+ * - [CACHE SAVE END] : fin du traitement d'ï¿½criture (que chaque
+ *   upsert individuel ait rï¿½ussi ou non ï¿½ voir sauvegarderPrevisionsEnCache).
  *
- * LOGS (Weather 2 — fallback sur cache expiré) :
- * - [OPENWEATHER FAILURE]    : l'appel OpenWeather a échoué, tentative
+ * LOGS (Weather 2 ï¿½ fallback sur cache expirï¿½) :
+ * - [OPENWEATHER FAILURE]    : l'appel OpenWeather a ï¿½chouï¿½, tentative
  *   de repli sur un ancien cache (uniquement si placeId valide).
- * - [CACHE FALLBACK CHECK]   : recherche d'un ancien cache expiré lancée.
- * - [CACHE FALLBACK HIT]     : ancien cache expiré trouvé et utilisé
- *   en secours (mieux qu'aucune donnée).
+ * - [CACHE FALLBACK CHECK]   : recherche d'un ancien cache expirï¿½ lancï¿½e.
+ * - [CACHE FALLBACK HIT]     : ancien cache expirï¿½ trouvï¿½ et utilisï¿½
+ *   en secours (mieux qu'aucune donnï¿½e).
  * - [CACHE FALLBACK MISS]    : aucun ancien cache disponible ; l'erreur
- *   OpenWeather d'origine est propagée telle quelle.
+ *   OpenWeather d'origine est propagï¿½e telle quelle.
  *
- *   Important : un cache expiré n'est JAMAIS considéré comme valide
+ *   Important : un cache expirï¿½ n'est JAMAIS considï¿½rï¿½ comme valide
  *   dans le chemin normal (rechercherPrevisionsEnCache filtre
- *   `expiresAt: { gt: now }`) — il n'est lu que dans ce chemin de
+ *   `expiresAt: { gt: now }`) ï¿½ il n'est lu que dans ce chemin de
  *   secours, quand OpenWeather est indisponible.
  * ------------------------------------------------------------------
  */
 
 interface OpenWeatherCondition {
-    id: number;
-    main: string;
-    description: string;
-    icon: string;
+  id: number;
+  main: string;
+  description: string;
+  icon: string;
 }
 
 interface OpenWeatherWind {
-    speed: number;
-    deg: number;
-    gust?: number;
+  speed: number;
+  deg: number;
+  gust?: number;
 }
 
 interface OpenWeatherClouds {
-    all: number;
+  all: number;
 }
 
 // ======================================================
@@ -114,42 +114,42 @@ interface OpenWeatherClouds {
 // ======================================================
 
 interface OpenWeatherCurrentMain {
-    temp: number;
-    feels_like: number;
-    pressure: number;
-    humidity: number;
-    temp_min?: number;
-    temp_max?: number;
+  temp: number;
+  feels_like: number;
+  pressure: number;
+  humidity: number;
+  temp_min?: number;
+  temp_max?: number;
 }
 
 interface OpenWeatherCurrentSys {
-    sunrise?: number;
-    sunset?: number;
+  sunrise?: number;
+  sunset?: number;
 }
 
 interface OpenWeatherCurrentWeatherResponse {
-    coord: {
-        lat: number;
-        lon: number;
-    };
+  coord: {
+    lat: number;
+    lon: number;
+  };
 
-    weather: OpenWeatherCondition[];
+  weather: OpenWeatherCondition[];
 
-    main: OpenWeatherCurrentMain;
+  main: OpenWeatherCurrentMain;
 
-    visibility?: number;
+  visibility?: number;
 
-    wind: OpenWeatherWind;
+  wind: OpenWeatherWind;
 
-    clouds: OpenWeatherClouds;
+  clouds: OpenWeatherClouds;
 
-    dt: number;
+  dt: number;
 
-    sys: OpenWeatherCurrentSys;
+  sys: OpenWeatherCurrentSys;
 
-    timezone: number;
+  timezone: number;
 
-    name?: string;
+  name?: string;
 }
 
 // ======================================================
@@ -157,194 +157,190 @@ interface OpenWeatherCurrentWeatherResponse {
 // ======================================================
 
 interface OpenWeatherForecastMain {
-    temp: number;
-    feels_like: number;
-    temp_min: number;
-    temp_max: number;
-    pressure: number;
-    humidity: number;
+  temp: number;
+  feels_like: number;
+  temp_min: number;
+  temp_max: number;
+  pressure: number;
+  humidity: number;
 }
 
 interface OpenWeatherForecastListItem {
-    dt: number;
+  dt: number;
 
-    main: OpenWeatherForecastMain;
+  main: OpenWeatherForecastMain;
 
-    weather: OpenWeatherCondition[];
+  weather: OpenWeatherCondition[];
 
-    clouds: OpenWeatherClouds;
+  clouds: OpenWeatherClouds;
 
-    wind: OpenWeatherWind;
+  wind: OpenWeatherWind;
 
-    visibility?: number;
+  visibility?: number;
 
-    pop?: number;
+  pop?: number;
 
-    rain?: {
-        '3h'?: number;
-    };
+  rain?: {
+    '3h'?: number;
+  };
 
-    snow?: {
-        '3h'?: number;
-    };
+  snow?: {
+    '3h'?: number;
+  };
 
-    dt_txt?: string;
+  dt_txt?: string;
 }
 
 interface OpenWeatherForecastCity {
-    id: number;
-    name: string;
+  id: number;
+  name: string;
 
-    coord: {
-        lat: number;
-        lon: number;
-    };
+  coord: {
+    lat: number;
+    lon: number;
+  };
 
-    country?: string;
+  country?: string;
 
-    timezone: number;
+  timezone: number;
 
-    sunrise?: number;
-    sunset?: number;
+  sunrise?: number;
+  sunset?: number;
 }
 
 interface OpenWeatherForecastResponse {
-    cod: string;
-    message: number;
-    cnt: number;
+  cod: string;
+  message: number;
+  cnt: number;
 
-    list: OpenWeatherForecastListItem[];
+  list: OpenWeatherForecastListItem[];
 
-    city: OpenWeatherForecastCity;
+  city: OpenWeatherForecastCity;
 }
 
 // ======================================================
-// Réponses exposées par le service
+// Rï¿½ponses exposï¿½es par le service
 // ======================================================
 
 export interface VentResponse {
-    vitesseMetresSeconde: number;
-    vitesseKmHeure: number;
+  vitesseMetresSeconde: number;
+  vitesseKmHeure: number;
 
-    directionDegres: number;
+  directionDegres: number;
 
-    rafalesMetresSeconde: number | null;
-    rafalesKmHeure: number | null;
+  rafalesMetresSeconde: number | null;
+  rafalesKmHeure: number | null;
 }
 
 export interface MeteoActuelleResponse {
-    latitude: number;
-    longitude: number;
+  latitude: number;
+  longitude: number;
 
-    fuseauHoraire: string;
+  fuseauHoraire: string;
 
-    dateObservation: string;
+  dateObservation: string;
 
-    temperature: number;
+  temperature: number;
 
-    temperatureRessentie: number;
+  temperatureRessentie: number;
 
-    condition: string;
+  condition: string;
 
-    description: string;
+  description: string;
 
-    icone: string | null;
+  icone: string | null;
 
-    iconeUrl: string | null;
+  iconeUrl: string | null;
 
-    humidite: number;
+  humidite: number;
 
-    pression: number;
+  pression: number;
 
-    nuages: number;
+  nuages: number;
 
-    visibiliteMetres: number | null;
+  visibiliteMetres: number | null;
 
-    vent: VentResponse;
+  vent: VentResponse;
 
-    leverSoleil: string | null;
+  leverSoleil: string | null;
 
-    coucherSoleil: string | null;
+  coucherSoleil: string | null;
 
-    indiceUV: number | null;
+  indiceUV: number | null;
 }
 
 export interface TemperatureJournaliereResponse {
-    matin: number;
-    jour: number;
-    soir: number;
-    nuit: number;
+  matin: number;
+  jour: number;
+  soir: number;
+  nuit: number;
 
-    minimum: number;
-    maximum: number;
+  minimum: number;
+  maximum: number;
 }
 
 export interface TemperatureRessentieJournaliereResponse {
-    matin: number;
-    jour: number;
-    soir: number;
-    nuit: number;
+  matin: number;
+  jour: number;
+  soir: number;
+  nuit: number;
 }
 
 export interface PrevisionJournaliereResponse {
-    date: string;
+  date: string;
 
-    resume: string | null;
+  resume: string | null;
 
-    temperature:
-    TemperatureJournaliereResponse;
+  temperature: TemperatureJournaliereResponse;
 
-    temperatureRessentie:
-    TemperatureRessentieJournaliereResponse;
+  temperatureRessentie: TemperatureRessentieJournaliereResponse;
 
-    condition: string;
+  condition: string;
 
-    description: string;
+  description: string;
 
-    icone: string | null;
+  icone: string | null;
 
-    iconeUrl: string | null;
+  iconeUrl: string | null;
 
-    probabilitePrecipitation: number;
+  probabilitePrecipitation: number;
 
-    pluieMillimetres: number;
+  pluieMillimetres: number;
 
-    neigeMillimetres: number;
+  neigeMillimetres: number;
 
-    humidite: number;
+  humidite: number;
 
-    pression: number;
+  pression: number;
 
-    nuages: number;
+  nuages: number;
 
-    vent: VentResponse;
+  vent: VentResponse;
 
-    leverSoleil: string | null;
+  leverSoleil: string | null;
 
-    coucherSoleil: string | null;
+  coucherSoleil: string | null;
 
-    indiceUV: number | null;
+  indiceUV: number | null;
 }
 
 export interface MeteoCompleteResponse {
-    fournisseur: 'OpenWeather';
+  fournisseur: 'OpenWeather';
 
-    latitude: number;
-    longitude: number;
+  latitude: number;
+  longitude: number;
 
-    fuseauHoraire: string;
+  fuseauHoraire: string;
 
-    actuelle: MeteoActuelleResponse;
+  actuelle: MeteoActuelleResponse;
 
-    previsions:
-    PrevisionJournaliereResponse[];
+  previsions: PrevisionJournaliereResponse[];
 }
 
 interface JourAgrege {
-    dateLocale: string;
+  dateLocale: string;
 
-    entrees:
-    OpenWeatherForecastListItem[];
+  entrees: OpenWeatherForecastListItem[];
 }
 
 // ======================================================
@@ -353,2016 +349,1282 @@ interface JourAgrege {
 
 @Injectable()
 export class WeatherServiceService {
-    private readonly logger =
-        new Logger(
-            WeatherServiceService.name,
-        );
+  private readonly logger = new Logger(WeatherServiceService.name);
 
-    private readonly apiKey: string;
+  private readonly apiKey: string;
 
-    private readonly baseUrl: string;
+  private readonly baseUrl: string;
 
-    private readonly dureeCacheMinutes =
-        10;
+  private readonly dureeCacheMinutes = 10;
 
-    constructor(
-        private readonly httpService:
-            HttpService,
+  constructor(
+    private readonly httpService: HttpService,
 
-        private readonly configService:
-            ConfigService,
+    private readonly configService: ConfigService,
 
-        private readonly prisma:
-            PrismaService,
-    ) {
-        this.apiKey =
-            this.configService
-                .get<string>(
-                    'OPENWEATHER_API_KEY',
-                )
-                ?.trim() ?? '';
+    private readonly prisma: PrismaService,
+  ) {
+    this.apiKey =
+      this.configService.get<string>('OPENWEATHER_API_KEY')?.trim() ?? '';
 
-        this.baseUrl =
-            this.configService
-                .get<string>(
-                    'OPENWEATHER_BASE_URL',
-                )
-                ?.trim() ??
-            'https://api.openweathermap.org/data/2.5';
-    }
+    this.baseUrl =
+      this.configService.get<string>('OPENWEATHER_BASE_URL')?.trim() ??
+      'https://api.openweathermap.org/data/2.5';
+  }
 
-    // ==================================================
-    // MÉTÉO COMPLÈTE
-    // ==================================================
+  // ==================================================
+  // Mï¿½Tï¿½O COMPLï¿½TE
+  // ==================================================
 
-    async obtenirMeteoComplete(
-        latitude: number,
-        longitude: number,
-        placeId?: number,
-    ): Promise<MeteoCompleteResponse> {
-        const latitudeValide =
-            Number(latitude);
+  async obtenirMeteoComplete(
+    latitude: number,
+    longitude: number,
+    placeId?: number,
+  ): Promise<MeteoCompleteResponse> {
+    const latitudeValide = Number(latitude);
 
-        const longitudeValide =
-            Number(longitude);
+    const longitudeValide = Number(longitude);
 
-        this.verifierConfiguration();
+    this.verifierConfiguration();
 
-        this.verifierCoordonnees(
-            latitudeValide,
-            longitudeValide,
-        );
+    this.verifierCoordonnees(latitudeValide, longitudeValide);
 
-        const [
-            actuelle,
-            previsions,
-        ] = await Promise.all([
-            this.obtenirMeteoActuelle(
-                latitudeValide,
-                longitudeValide,
-            ),
+    const [actuelle, previsions] = await Promise.all([
+      this.obtenirMeteoActuelle(latitudeValide, longitudeValide),
 
-            this.obtenirPrevisions(
-                latitudeValide,
-                longitudeValide,
-                placeId,
-            ),
-        ]);
+      this.obtenirPrevisions(latitudeValide, longitudeValide, placeId),
+    ]);
 
-        return {
-            fournisseur:
-                'OpenWeather',
+    return {
+      fournisseur: 'OpenWeather',
 
-            latitude:
-                actuelle.latitude,
+      latitude: actuelle.latitude,
 
-            longitude:
-                actuelle.longitude,
+      longitude: actuelle.longitude,
 
-            fuseauHoraire:
-                actuelle.fuseauHoraire,
+      fuseauHoraire: actuelle.fuseauHoraire,
 
-            actuelle,
+      actuelle,
 
-            previsions,
-        };
-    }
+      previsions,
+    };
+  }
 
-    // ==================================================
-    // MÉTÉO ACTUELLE
-    // ==================================================
+  // ==================================================
+  // Mï¿½Tï¿½O ACTUELLE
+  // ==================================================
 
-    async obtenirMeteoActuelle(
-        latitude: number,
-        longitude: number,
-    ): Promise<MeteoActuelleResponse> {
-        const latitudeValide =
-            Number(latitude);
+  async obtenirMeteoActuelle(
+    latitude: number,
+    longitude: number,
+  ): Promise<MeteoActuelleResponse> {
+    const latitudeValide = Number(latitude);
 
-        const longitudeValide =
-            Number(longitude);
+    const longitudeValide = Number(longitude);
 
-        this.verifierConfiguration();
+    this.verifierConfiguration();
 
-        this.verifierCoordonnees(
-            latitudeValide,
-            longitudeValide,
-        );
+    this.verifierCoordonnees(latitudeValide, longitudeValide);
 
-        const donnees =
-            await this.appelerMeteoActuelle(
-                latitudeValide,
-                longitudeValide,
-            );
+    const donnees = await this.appelerMeteoActuelle(
+      latitudeValide,
+      longitudeValide,
+    );
 
-        return this.transformerMeteoActuelle(
-            donnees,
-        );
-    }
+    return this.transformerMeteoActuelle(donnees);
+  }
 
-    // ==================================================
-    // PRÉVISIONS
-    // ==================================================
+  // ==================================================
+  // PRï¿½VISIONS
+  // ==================================================
 
-    async obtenirPrevisions(
-        latitude: number,
-        longitude: number,
-        placeId?: number,
-    ): Promise<
-        PrevisionJournaliereResponse[]
-    > {
-        const latitudeValide =
-            Number(latitude);
+  async obtenirPrevisions(
+    latitude: number,
+    longitude: number,
+    placeId?: number,
+  ): Promise<PrevisionJournaliereResponse[]> {
+    const latitudeValide = Number(latitude);
 
-        const longitudeValide =
-            Number(longitude);
+    const longitudeValide = Number(longitude);
 
-        this.verifierConfiguration();
+    this.verifierConfiguration();
 
-        this.verifierCoordonnees(
-            latitudeValide,
-            longitudeValide,
-        );
+    this.verifierCoordonnees(latitudeValide, longitudeValide);
 
-        /*
-         * Le cache est activé uniquement
-         * si placeId est un entier positif.
-         *
-         * Attention :
-         * typeof NaN === 'number',
-         * donc typeof seul ne suffit pas.
-         */
-        const cacheActif =
-            typeof placeId === 'number' &&
-            Number.isInteger(placeId) &&
-            placeId > 0;
-
-        if (!cacheActif) {
-            this.logger.log(
-                '[CACHE BYPASS] Prévisions sans placeId valide. ' +
-                'Appel direct à OpenWeather.',
-            );
-        }
-
-        if (cacheActif) {
-            this.logger.debug(
-                `[CACHE CHECK] Recherche des prévisions ` +
-                `pour placeId=${placeId}.`,
-            );
-
-            const previsionsEnCache =
-                await this.rechercherPrevisionsEnCache(
-                    placeId,
-                );
-
-            if (
-                previsionsEnCache.length >
-                0
-            ) {
-                this.logger.log(
-                    `[CACHE HIT] placeId=${placeId} - ` +
-                    `${previsionsEnCache.length} jour(s) ` +
-                    `récupéré(s) depuis Prisma.`,
-                );
-
-                return previsionsEnCache.map(
-                    (ligne) =>
-                        this.convertirLigneEnPrevision(
-                            ligne,
-                        ),
-                );
-            }
-
-            this.logger.log(
-                `[CACHE MISS] Aucune prévision valide ` +
-                `pour placeId=${placeId}.`,
-            );
-        }
-
-        this.logger.log(
-            `[OPENWEATHER] Récupération des prévisions ` +
-            `pour latitude=${latitudeValide}, ` +
-            `longitude=${longitudeValide}.`,
-        );
-
-        let donneesBrutes: OpenWeatherForecastResponse;
-
-        try {
-            donneesBrutes =
-                await this.appelerPrevisions(
-                    latitudeValide,
-                    longitudeValide,
-                );
-        } catch (error: unknown) {
-            if (cacheActif) {
-                this.logger.warn(
-                    `[OPENWEATHER FAILURE] Échec de l'appel OpenWeather ` +
-                    `pour placeId=${placeId}, tentative de repli sur ` +
-                    `le cache expiré.`,
-                );
-
-                this.logger.debug(
-                    `[CACHE FALLBACK CHECK] Recherche d'un ancien cache ` +
-                    `expiré pour placeId=${placeId}.`,
-                );
-
-                const previsionsExpirees =
-                    await this.rechercherPrevisionsExpirees(
-                        placeId,
-                    );
-
-                if (previsionsExpirees.length > 0) {
-                    this.logger.log(
-                        `[CACHE FALLBACK HIT] placeId=${placeId} - ` +
-                        `${previsionsExpirees.length} jour(s) ` +
-                        `récupéré(s) depuis un cache expiré, en secours.`,
-                    );
-
-                    return previsionsExpirees.map(
-                        (ligne) =>
-                            this.convertirLigneEnPrevision(
-                                ligne,
-                            ),
-                    );
-                }
-
-                this.logger.warn(
-                    `[CACHE FALLBACK MISS] Aucun ancien cache disponible ` +
-                    `pour placeId=${placeId}. Propagation de l'erreur ` +
-                    `OpenWeather d'origine.`,
-                );
-            }
-
-            // Pas de placeId (donc pas de repli possible), ou repli
-            // épuisé : on propage l'erreur OpenWeather d'origine
-            // (déjà une BadGatewayException levée par
-            // gererErreurOpenWeather via appelerPrevisions).
-            throw error;
-        }
-
-        const previsions =
-            this.transformerPrevisions(
-                donneesBrutes,
-            );
-
-        this.logger.log(
-            `[OPENWEATHER SUCCESS] ${previsions.length} ` +
-            `jour(s) de prévisions récupéré(s).`,
-        );
-
-        if (cacheActif) {
-            await this.sauvegarderPrevisionsEnCache(
-                placeId,
-                previsions,
-            );
-        }
-
-        return previsions;
-    }
-
-    /**
-     * Recherche un ancien cache (potentiellement expiré) pour
-     * placeId, utilisé UNIQUEMENT en solution de secours quand
-     * OpenWeather est indisponible (Weather 2 — fallback). Le cache
-     * expiré n'est jamais considéré comme valide dans le chemin
-     * normal (voir rechercherPrevisionsEnCache, qui filtre
-     * `expiresAt: { gt: now }`).
+    /*
+     * Le cache est activï¿½ uniquement
+     * si placeId est un entier positif.
+     *
+     * Attention :
+     * typeof NaN === 'number',
+     * donc typeof seul ne suffit pas.
      */
-    private async rechercherPrevisionsExpirees(
-        placeId: number,
-    ) {
-        const debutAujourdhui =
-            new Date();
+    const cacheActif =
+      typeof placeId === 'number' && Number.isInteger(placeId) && placeId > 0;
 
-        debutAujourdhui.setHours(
-            0,
-            0,
-            0,
-            0,
-        );
-
-        try {
-            return await this.prisma
-                .weatherForecast
-                .findMany({
-                    where: {
-                        placeId,
-
-                        datePrevision: {
-                            gte:
-                                debutAujourdhui,
-                        },
-
-                        expiresAt: {
-                            lte:
-                                new Date(),
-                        },
-                    },
-
-                    orderBy: {
-                        datePrevision:
-                            'asc',
-                    },
-
-                    take: 5,
-                });
-        } catch (error: unknown) {
-            this.logger.warn(
-                `[CACHE FALLBACK ERROR] Impossible de lire le cache expiré ` +
-                `pour placeId=${placeId}. ` +
-                `Erreur : ${error instanceof Error
-                    ? error.message
-                    : String(error)
-                }`,
-            );
-
-            return [];
-        }
+    if (!cacheActif) {
+      this.logger.log(
+        '[CACHE BYPASS] Prï¿½visions sans placeId valide. ' +
+          'Appel direct ï¿½ OpenWeather.',
+      );
     }
 
-    // ==================================================
-    // CACHE PRISMA
-    // ==================================================
+    if (cacheActif) {
+      this.logger.debug(
+        `[CACHE CHECK] Recherche des prï¿½visions ` + `pour placeId=${placeId}.`,
+      );
 
-    private async rechercherPrevisionsEnCache(
-        placeId: number,
-    ) {
-        const debutAujourdhui =
-            new Date();
+      const previsionsEnCache = await this.rechercherPrevisionsEnCache(placeId);
 
-        debutAujourdhui.setHours(
-            0,
-            0,
-            0,
-            0,
+      if (previsionsEnCache.length > 0) {
+        this.logger.log(
+          `[CACHE HIT] placeId=${placeId} - ` +
+            `${previsionsEnCache.length} jour(s) ` +
+            `rï¿½cupï¿½rï¿½(s) depuis Prisma.`,
         );
 
-        try {
-            return await this.prisma
-                .weatherForecast
-                .findMany({
-                    where: {
-                        placeId,
+        return previsionsEnCache.map((ligne) =>
+          this.convertirLigneEnPrevision(ligne),
+        );
+      }
 
-                        datePrevision: {
-                            gte:
-                                debutAujourdhui,
-                        },
-
-                        expiresAt: {
-                            gt:
-                                new Date(),
-                        },
-                    },
-
-                    orderBy: {
-                        datePrevision:
-                            'asc',
-                    },
-
-                    take: 5,
-                });
-        } catch (error: unknown) {
-            this.logger.warn(
-                `[CACHE READ ERROR] Impossible de lire le cache valide ` +
-                `pour placeId=${placeId}. ` +
-                `La requête continuera avec OpenWeather. ` +
-                `Erreur : ${error instanceof Error
-                    ? error.message
-                    : String(error)
-                }`,
-            );
-
-            return [];
-        }
+      this.logger.log(
+        `[CACHE MISS] Aucune prï¿½vision valide ` + `pour placeId=${placeId}.`,
+      );
     }
 
-    private async sauvegarderPrevisionsEnCache(
-        placeId: number,
-        previsions:
-            PrevisionJournaliereResponse[],
-    ): Promise<void> {
-        const maintenant =
-            new Date();
+    this.logger.log(
+      `[OPENWEATHER] Rï¿½cupï¿½ration des prï¿½visions ` +
+        `pour latitude=${latitudeValide}, ` +
+        `longitude=${longitudeValide}.`,
+    );
 
-        const expiresAt =
-            new Date(
-                maintenant.getTime() +
-                this.dureeCacheMinutes *
-                60_000,
-            );
+    let donneesBrutes: OpenWeatherForecastResponse;
+
+    try {
+      donneesBrutes = await this.appelerPrevisions(
+        latitudeValide,
+        longitudeValide,
+      );
+    } catch (error: unknown) {
+      if (cacheActif) {
+        this.logger.warn(
+          `[OPENWEATHER FAILURE] ï¿½chec de l'appel OpenWeather ` +
+            `pour placeId=${placeId}, tentative de repli sur ` +
+            `le cache expirï¿½.`,
+        );
 
         this.logger.debug(
-            `[CACHE SAVE] Sauvegarde de ${previsions.length} ` +
-            `jour(s) pour placeId=${placeId}.`,
+          `[CACHE FALLBACK CHECK] Recherche d'un ancien cache ` +
+            `expirï¿½ pour placeId=${placeId}.`,
         );
+
+        const previsionsExpirees =
+          await this.rechercherPrevisionsExpirees(placeId);
+
+        if (previsionsExpirees.length > 0) {
+          this.logger.log(
+            `[CACHE FALLBACK HIT] placeId=${placeId} - ` +
+              `${previsionsExpirees.length} jour(s) ` +
+              `rï¿½cupï¿½rï¿½(s) depuis un cache expirï¿½, en secours.`,
+          );
+
+          return previsionsExpirees.map((ligne) =>
+            this.convertirLigneEnPrevision(ligne),
+          );
+        }
+
+        this.logger.warn(
+          `[CACHE FALLBACK MISS] Aucun ancien cache disponible ` +
+            `pour placeId=${placeId}. Propagation de l'erreur ` +
+            `OpenWeather d'origine.`,
+        );
+      }
+
+      // Pas de placeId (donc pas de repli possible), ou repli
+      // ï¿½puisï¿½ : on propage l'erreur OpenWeather d'origine
+      // (dï¿½jï¿½ une BadGatewayException levï¿½e par
+      // gererErreurOpenWeather via appelerPrevisions).
+      throw error;
+    }
+
+    const previsions = this.transformerPrevisions(donneesBrutes);
+
+    this.logger.log(
+      `[OPENWEATHER SUCCESS] ${previsions.length} ` +
+        `jour(s) de prï¿½visions rï¿½cupï¿½rï¿½(s).`,
+    );
+
+    if (cacheActif) {
+      await this.sauvegarderPrevisionsEnCache(placeId, previsions);
+    }
+
+    return previsions;
+  }
+
+  /**
+   * Recherche un ancien cache (potentiellement expirï¿½) pour
+   * placeId, utilisï¿½ UNIQUEMENT en solution de secours quand
+   * OpenWeather est indisponible (Weather 2 ï¿½ fallback). Le cache
+   * expirï¿½ n'est jamais considï¿½rï¿½ comme valide dans le chemin
+   * normal (voir rechercherPrevisionsEnCache, qui filtre
+   * `expiresAt: { gt: now }`).
+   */
+  private async rechercherPrevisionsExpirees(placeId: number) {
+    const debutAujourdhui = new Date();
+
+    debutAujourdhui.setHours(0, 0, 0, 0);
+
+    try {
+      return await this.prisma.weatherForecast.findMany({
+        where: {
+          placeId,
+
+          datePrevision: {
+            gte: debutAujourdhui,
+          },
+
+          expiresAt: {
+            lte: new Date(),
+          },
+        },
+
+        orderBy: {
+          datePrevision: 'asc',
+        },
+
+        take: 5,
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `[CACHE FALLBACK ERROR] Impossible de lire le cache expirï¿½ ` +
+          `pour placeId=${placeId}. ` +
+          `Erreur : ${error instanceof Error ? error.message : String(error)}`,
+      );
+
+      return [];
+    }
+  }
+
+  // ==================================================
+  // CACHE PRISMA
+  // ==================================================
+
+  private async rechercherPrevisionsEnCache(placeId: number) {
+    const debutAujourdhui = new Date();
+
+    debutAujourdhui.setHours(0, 0, 0, 0);
+
+    try {
+      return await this.prisma.weatherForecast.findMany({
+        where: {
+          placeId,
+
+          datePrevision: {
+            gte: debutAujourdhui,
+          },
+
+          expiresAt: {
+            gt: new Date(),
+          },
+        },
+
+        orderBy: {
+          datePrevision: 'asc',
+        },
+
+        take: 5,
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `[CACHE READ ERROR] Impossible de lire le cache valide ` +
+          `pour placeId=${placeId}. ` +
+          `La requï¿½te continuera avec OpenWeather. ` +
+          `Erreur : ${error instanceof Error ? error.message : String(error)}`,
+      );
+
+      return [];
+    }
+  }
+
+  private async sauvegarderPrevisionsEnCache(
+    placeId: number,
+    previsions: PrevisionJournaliereResponse[],
+  ): Promise<void> {
+    const maintenant = new Date();
+
+    const expiresAt = new Date(
+      maintenant.getTime() + this.dureeCacheMinutes * 60_000,
+    );
+
+    this.logger.debug(
+      `[CACHE SAVE] Sauvegarde de ${previsions.length} ` +
+        `jour(s) pour placeId=${placeId}.`,
+    );
+
+    /*
+     * Les upsert sont indï¿½pendants.
+     *
+     * Promise.all permet donc de les
+     * exï¿½cuter en parallï¿½le plutï¿½t
+     * que sï¿½quentiellement.
+     */
+    await Promise.all(
+      previsions.map(async (prevision) => {
+        const datePrevision = new Date(`${prevision.date}T00:00:00.000Z`);
+
+        if (Number.isNaN(datePrevision.getTime())) {
+          this.logger.warn(
+            `Date de prï¿½vision invalide : ` + `${prevision.date}`,
+          );
+
+          return;
+        }
 
         /*
-         * Les upsert sont indépendants.
-         *
-         * Promise.all permet donc de les
-         * exécuter en parallèle plutôt
-         * que séquentiellement.
+         * Prisma.InputJsonValue exige une valeur
+         * JSON pure. Le DTO typï¿½
+         * (PrevisionJournaliereResponse) contient des
+         * interfaces TypeScript imbriquï¿½es que le
+         * compilateur ne reconnaï¿½t pas comme du JSON
+         * brut, mï¿½me si la forme est compatible ï¿½
+         * l'exï¿½cution. JSON.parse(JSON.stringify(...))
+         * produit un objet rï¿½ellement "plain JSON"
+         * qui satisfait le typage Prisma.
          */
-        await Promise.all(
-            previsions.map(
-                async (prevision) => {
-                    const datePrevision =
-                        new Date(
-                            `${prevision.date}T00:00:00.000Z`,
-                        );
+        const donneesCompletes = JSON.parse(
+          JSON.stringify(prevision),
+        ) as Prisma.InputJsonValue;
 
-                    if (
-                        Number.isNaN(
-                            datePrevision.getTime(),
-                        )
-                    ) {
-                        this.logger.warn(
-                            `Date de prévision invalide : ` +
-                            `${prevision.date}`,
-                        );
-
-                        return;
-                    }
-
-                    /*
-                     * Prisma.InputJsonValue exige une valeur
-                     * JSON pure. Le DTO typé
-                     * (PrevisionJournaliereResponse) contient des
-                     * interfaces TypeScript imbriquées que le
-                     * compilateur ne reconnaît pas comme du JSON
-                     * brut, même si la forme est compatible à
-                     * l'exécution. JSON.parse(JSON.stringify(...))
-                     * produit un objet réellement "plain JSON"
-                     * qui satisfait le typage Prisma.
-                     */
-                    const donneesCompletes =
-                        JSON.parse(
-                            JSON.stringify(
-                                prevision,
-                            ),
-                        ) as Prisma.InputJsonValue;
-
-                    try {
-                        await this.prisma
-                            .weatherForecast
-                            .upsert({
-                                where: {
-                                    placeId_datePrevision:
-                                    {
-                                        placeId,
-                                        datePrevision,
-                                    },
-                                },
-
-                                create: {
-                                    placeId,
-
-                                    datePrevision,
-
-                                    temperatureMin:
-                                        prevision
-                                            .temperature
-                                            .minimum,
-
-                                    temperatureMax:
-                                        prevision
-                                            .temperature
-                                            .maximum,
-
-                                    temperatureRessentie:
-                                        prevision
-                                            .temperatureRessentie
-                                            .jour,
-
-                                    humidite:
-                                        prevision
-                                            .humidite,
-
-                                    ventKmh:
-                                        prevision
-                                            .vent
-                                            .vitesseKmHeure,
-
-                                    probabilitePrecipitation:
-                                        prevision
-                                            .probabilitePrecipitation,
-
-                                    condition:
-                                        prevision
-                                            .condition,
-
-                                    description:
-                                        prevision
-                                            .description,
-
-                                    icone:
-                                        prevision
-                                            .icone,
-
-                                    sourceApi:
-                                        'OpenWeather',
-
-                                    donneesCompletes,
-
-                                    fetchedAt:
-                                        maintenant,
-
-                                    expiresAt,
-                                },
-
-                                update: {
-                                    temperatureMin:
-                                        prevision
-                                            .temperature
-                                            .minimum,
-
-                                    temperatureMax:
-                                        prevision
-                                            .temperature
-                                            .maximum,
-
-                                    temperatureRessentie:
-                                        prevision
-                                            .temperatureRessentie
-                                            .jour,
-
-                                    humidite:
-                                        prevision
-                                            .humidite,
-
-                                    ventKmh:
-                                        prevision
-                                            .vent
-                                            .vitesseKmHeure,
-
-                                    probabilitePrecipitation:
-                                        prevision
-                                            .probabilitePrecipitation,
-
-                                    condition:
-                                        prevision
-                                            .condition,
-
-                                    description:
-                                        prevision
-                                            .description,
-
-                                    icone:
-                                        prevision
-                                            .icone,
-
-                                    sourceApi:
-                                        'OpenWeather',
-
-                                    donneesCompletes,
-
-                                    fetchedAt:
-                                        maintenant,
-
-                                    expiresAt,
-                                },
-                            });
-                    } catch (
-                    error: unknown
-                    ) {
-                        /*
-                         * Une erreur de cache
-                         * ne doit jamais faire
-                         * échouer la météo.
-                         */
-                        this.logger.warn(
-                            `Échec de la mise en cache de ` +
-                            `${prevision.date} pour ` +
-                            `placeId=${placeId} : ` +
-                            `${error instanceof
-                                Error
-                                ? error.message
-                                : String(
-                                    error,
-                                )
-                            }`,
-                        );
-                    }
-                },
-            ),
-        );
-
-        this.logger.log(
-            `[CACHE SAVE END] Traitement de mise en cache terminé ` +
-            `pour placeId=${placeId}. Expiration prévue : ` +
-            `${expiresAt.toISOString()}.`,
-        );
-    }
-
-    // ==================================================
-    // LECTURE DU JSON EN CACHE
-    // ==================================================
-
-    private convertirLigneEnPrevision(
-        ligne: {
-            datePrevision: Date;
-
-            temperatureMin:
-            number | null;
-
-            temperatureMax:
-            number | null;
-
-            temperatureRessentie:
-            number | null;
-
-            humidite:
-            number | null;
-
-            ventKmh:
-            number | null;
-
-            probabilitePrecipitation:
-            number | null;
-
-            condition: string;
-
-            description:
-            string | null;
-
-            icone:
-            string | null;
-
-            donneesCompletes?:
-            unknown;
-        },
-    ): PrevisionJournaliereResponse {
-        if (
-            this.estPrevisionComplete(
-                ligne.donneesCompletes,
-            )
-        ) {
-            return ligne.donneesCompletes;
-        }
-
-        return this.reconstituerPrevisionPartielle(
-            ligne,
-        );
-    }
-
-    private estPrevisionComplete(
-        valeur: unknown,
-    ): valeur is PrevisionJournaliereResponse {
-        return (
-            typeof valeur ===
-            'object' &&
-            valeur !== null &&
-            'date' in valeur &&
-            'temperature' in valeur &&
-            'vent' in valeur
-        );
-    }
-
-    private reconstituerPrevisionPartielle(
-        ligne: {
-            datePrevision: Date;
-
-            temperatureMin:
-            number | null;
-
-            temperatureMax:
-            number | null;
-
-            temperatureRessentie:
-            number | null;
-
-            humidite:
-            number | null;
-
-            ventKmh:
-            number | null;
-
-            probabilitePrecipitation:
-            number | null;
-
-            condition: string;
-
-            description:
-            string | null;
-
-            icone:
-            string | null;
-        },
-    ): PrevisionJournaliereResponse {
-        const minimum =
-            ligne.temperatureMin ??
-            0;
-
-        const maximum =
-            ligne.temperatureMax ??
-            0;
-
-        const moyenne =
-            (minimum +
-                maximum) /
-            2;
-
-        const ressentie =
-            ligne.temperatureRessentie ??
-            moyenne;
-
-        const ventKmh =
-            ligne.ventKmh ?? 0;
-
-        return {
-            date:
-                this.formaterDateUtc(
-                    ligne.datePrevision,
-                ),
-
-            resume: null,
-
-            temperature: {
-                matin:
-                    moyenne,
-
-                jour:
-                    maximum,
-
-                soir:
-                    moyenne,
-
-                nuit:
-                    minimum,
-
-                minimum,
-
-                maximum,
-            },
-
-            temperatureRessentie: {
-                matin:
-                    ressentie,
-
-                jour:
-                    ressentie,
-
-                soir:
-                    ressentie,
-
-                nuit:
-                    ressentie,
-            },
-
-            condition:
-                ligne.condition,
-
-            description:
-                ligne.description ??
-                'Information indisponible',
-
-            icone:
-                ligne.icone,
-
-            iconeUrl:
-                this.construireUrlIcone(
-                    ligne.icone ??
-                    undefined,
-                ),
-
-            probabilitePrecipitation:
-                ligne
-                    .probabilitePrecipitation ??
-                0,
-
-            pluieMillimetres: 0,
-
-            neigeMillimetres: 0,
-
-            humidite:
-                ligne.humidite ??
-                0,
-
-            pression: 0,
-
-            nuages: 0,
-
-            vent: {
-                vitesseMetresSeconde:
-                    Number(
-                        (
-                            ventKmh /
-                            3.6
-                        ).toFixed(
-                            1,
-                        ),
-                    ),
-
-                vitesseKmHeure:
-                    ventKmh,
-
-                directionDegres:
-                    0,
-
-                rafalesMetresSeconde:
-                    null,
-
-                rafalesKmHeure:
-                    null,
-            },
-
-            leverSoleil:
-                null,
-
-            coucherSoleil:
-                null,
-
-            indiceUV: null,
-        };
-    }
-
-    private formaterDateUtc(
-        date: Date,
-    ): string {
-        const annee =
-            date.getUTCFullYear();
-
-        const mois =
-            String(
-                date.getUTCMonth() +
-                1,
-            ).padStart(
-                2,
-                '0',
-            );
-
-        const jour =
-            String(
-                date.getUTCDate(),
-            ).padStart(
-                2,
-                '0',
-            );
-
-        return `${annee}-${mois}-${jour}`;
-    }
-
-    // ==================================================
-    // APPEL OPENWEATHER : ACTUELLE
-    // ==================================================
-
-    private async appelerMeteoActuelle(
-        latitude: number,
-        longitude: number,
-    ): Promise<OpenWeatherCurrentWeatherResponse> {
         try {
-            this.logger.debug(
-                `[OPENWEATHER CURRENT] Appel de /weather ` +
-                `pour latitude=${latitude}, longitude=${longitude}.`,
-            );
-
-            const response =
-                await firstValueFrom(
-                    this.httpService.get<OpenWeatherCurrentWeatherResponse>(
-                        `${this.baseUrl}/weather`,
-                        {
-                            params: {
-                                lat:
-                                    latitude,
-
-                                lon:
-                                    longitude,
-
-                                appid:
-                                    this.apiKey,
-
-                                units:
-                                    'metric',
-
-                                lang:
-                                    'fr',
-                            },
-
-                            timeout:
-                                15_000,
-
-                            headers: {
-                                Accept:
-                                    'application/json',
-                            },
-                        },
-                    ),
-                );
-
-            if (!response.data) {
-                throw new BadGatewayException(
-                    'OpenWeather a retourné une réponse vide pour la météo actuelle.',
-                );
-            }
-
-            this.logger.debug(
-                '[OPENWEATHER CURRENT SUCCESS] ' +
-                'Météo actuelle récupérée.',
-            );
-
-            return response.data;
-        } catch (
-        error: unknown
-        ) {
-            this.gererErreurOpenWeather(
-                error,
-            );
-        }
-    }
-
-    // ==================================================
-    // APPEL OPENWEATHER : FORECAST
-    // ==================================================
-
-    private async appelerPrevisions(
-        latitude: number,
-        longitude: number,
-    ): Promise<OpenWeatherForecastResponse> {
-        try {
-            this.logger.debug(
-                `[OPENWEATHER FORECAST] Appel de /forecast ` +
-                `pour latitude=${latitude}, longitude=${longitude}.`,
-            );
-
-            const response =
-                await firstValueFrom(
-                    this.httpService.get<OpenWeatherForecastResponse>(
-                        `${this.baseUrl}/forecast`,
-                        {
-                            params: {
-                                lat:
-                                    latitude,
-
-                                lon:
-                                    longitude,
-
-                                appid:
-                                    this.apiKey,
-
-                                units:
-                                    'metric',
-
-                                lang:
-                                    'fr',
-                            },
-
-                            timeout:
-                                15_000,
-
-                            headers: {
-                                Accept:
-                                    'application/json',
-                            },
-                        },
-                    ),
-                );
-
-            if (
-                !response.data
-                    ?.list
-            ) {
-                throw new BadGatewayException(
-                    'OpenWeather a retourné une réponse vide pour les prévisions.',
-                );
-            }
-
-            this.logger.debug(
-                `[OPENWEATHER FORECAST SUCCESS] ` +
-                `${response.data.list.length} point(s) de prévision reçus.`,
-            );
-
-            return response.data;
-        } catch (
-        error: unknown
-        ) {
-            this.gererErreurOpenWeather(
-                error,
-            );
-        }
-    }
-
-    // ==================================================
-    // TRANSFORMATION MÉTÉO ACTUELLE
-    // ==================================================
-
-    private transformerMeteoActuelle(
-        donnees:
-            OpenWeatherCurrentWeatherResponse,
-    ): MeteoActuelleResponse {
-        const condition =
-            donnees.weather?.[0];
-
-        const decalageSecondes =
-            donnees.timezone;
-
-        return {
-            latitude:
-                donnees.coord.lat,
-
-            longitude:
-                donnees.coord.lon,
-
-            fuseauHoraire:
-                this.formaterDecalageHoraire(
-                    decalageSecondes,
-                ),
-
-            dateObservation:
-                this.formaterDateAvecDecalage(
-                    donnees.dt,
-                    decalageSecondes,
-                ),
-
-            temperature:
-                donnees.main.temp,
-
-            temperatureRessentie:
-                donnees.main
-                    .feels_like,
-
-            condition:
-                condition?.main ??
-                'Inconnue',
-
-            description:
-                condition
-                    ?.description ??
-                'Information indisponible',
-
-            icone:
-                condition?.icon ??
-                null,
-
-            iconeUrl:
-                this.construireUrlIcone(
-                    condition?.icon,
-                ),
-
-            humidite:
-                donnees.main
-                    .humidity,
-
-            pression:
-                donnees.main
-                    .pressure,
-
-            nuages:
-                donnees.clouds
-                    ?.all ?? 0,
-
-            visibiliteMetres:
-                donnees.visibility ??
-                null,
-
-            vent:
-                this.transformerVent(
-                    donnees.wind
-                        ?.speed ?? 0,
-
-                    donnees.wind
-                        ?.deg ?? 0,
-
-                    donnees.wind
-                        ?.gust,
-                ),
-
-            leverSoleil:
-                donnees.sys
-                    ?.sunrise
-                    ? this.formaterDateAvecDecalage(
-                        donnees.sys
-                            .sunrise,
-                        decalageSecondes,
-                    )
-                    : null,
-
-            coucherSoleil:
-                donnees.sys
-                    ?.sunset
-                    ? this.formaterDateAvecDecalage(
-                        donnees.sys
-                            .sunset,
-                        decalageSecondes,
-                    )
-                    : null,
-
-            indiceUV:
-                null,
-        };
-    }
-
-    // ==================================================
-    // TRANSFORMATION FORECAST
-    // ==================================================
-
-    private transformerPrevisions(
-        donnees:
-            OpenWeatherForecastResponse,
-    ): PrevisionJournaliereResponse[] {
-        const decalageSecondes =
-            donnees.city.timezone;
-
-        const jours =
-            this.regrouperParJour(
-                donnees.list,
-                decalageSecondes,
-            );
-
-        return jours
-            .slice(0, 5)
-            .map(
-                (
-                    jour,
-                    index,
-                ) =>
-                    this.transformerJourAgrege(
-                        jour,
-                        decalageSecondes,
-                        index === 0
-                            ? donnees.city
-                            : null,
-                    ),
-            );
-    }
-
-    private regrouperParJour(
-        entrees:
-            OpenWeatherForecastListItem[],
-
-        decalageSecondes:
-            number,
-    ): JourAgrege[] {
-        const groupes =
-            new Map<
-                string,
-                OpenWeatherForecastListItem[]
-            >();
-
-        for (
-            const entree of entrees
-        ) {
-            const dateLocale =
-                this.extraireDateLocale(
-                    entree.dt,
-                    decalageSecondes,
-                );
-
-            const liste =
-                groupes.get(
-                    dateLocale,
-                ) ?? [];
-
-            liste.push(
-                entree,
-            );
-
-            groupes.set(
-                dateLocale,
-                liste,
-            );
-        }
-
-        return Array.from(
-            groupes.entries(),
-        ).map(
-            ([
-                dateLocale,
-                liste,
-            ]) => ({
-                dateLocale,
-                entrees:
-                    liste,
-            }),
-        );
-    }
-
-    private transformerJourAgrege(
-        jour: JourAgrege,
-
-        decalageSecondes:
-            number,
-
-        city:
-            OpenWeatherForecastCity |
-            null,
-    ): PrevisionJournaliereResponse {
-        const entreeMatin =
-            this.trouverEntreeProche(
-                jour.entrees,
-                decalageSecondes,
-                6,
-            );
-
-        const entreeJour =
-            this.trouverEntreeProche(
-                jour.entrees,
-                decalageSecondes,
-                12,
-            );
-
-        const entreeSoir =
-            this.trouverEntreeProche(
-                jour.entrees,
-                decalageSecondes,
-                18,
-            );
-
-        const entreeNuit =
-            this.trouverEntreeProche(
-                jour.entrees,
-                decalageSecondes,
-                0,
-            );
-
-        const entreeReference =
-            entreeJour ??
-            jour.entrees[0];
-
-        const condition =
-            entreeReference
-                .weather?.[0];
-
-        const minimum =
-            Math.min(
-                ...jour.entrees.map(
-                    (entree) =>
-                        entree.main
-                            .temp_min ??
-                        entree.main
-                            .temp,
-                ),
-            );
-
-        const maximum =
-            Math.max(
-                ...jour.entrees.map(
-                    (entree) =>
-                        entree.main
-                            .temp_max ??
-                        entree.main
-                            .temp,
-                ),
-            );
-
-        const probabilitePrecipitation =
-            Math.round(
-                Math.max(
-                    ...jour.entrees.map(
-                        (
-                            entree,
-                        ) =>
-                            entree.pop ??
-                            0,
-                    ),
-                ) * 100,
-            );
-
-        const pluieMillimetres =
-            jour.entrees.reduce(
-                (
-                    total,
-                    entree,
-                ) =>
-                    total +
-                    (entree.rain?.[
-                        '3h'
-                    ] ?? 0),
-                0,
-            );
-
-        const neigeMillimetres =
-            jour.entrees.reduce(
-                (
-                    total,
-                    entree,
-                ) =>
-                    total +
-                    (entree.snow?.[
-                        '3h'
-                    ] ?? 0),
-                0,
-            );
-
-        return {
-            date:
-                jour.dateLocale,
-
-            resume: null,
-
-            temperature: {
-                matin:
-                    entreeMatin
-                        ?.main
-                        .temp ??
-                    entreeReference
-                        .main.temp,
-
-                jour:
-                    entreeReference
-                        .main.temp,
-
-                soir:
-                    entreeSoir
-                        ?.main
-                        .temp ??
-                    entreeReference
-                        .main.temp,
-
-                nuit:
-                    entreeNuit
-                        ?.main
-                        .temp ??
-                    entreeReference
-                        .main.temp,
-
-                minimum,
-
-                maximum,
+          await this.prisma.weatherForecast.upsert({
+            where: {
+              placeId_datePrevision: {
+                placeId,
+                datePrevision,
+              },
             },
 
-            temperatureRessentie:
-            {
-                matin:
-                    entreeMatin
-                        ?.main
-                        .feels_like ??
-                    entreeReference
-                        .main
-                        .feels_like,
+            create: {
+              placeId,
 
-                jour:
-                    entreeReference
-                        .main
-                        .feels_like,
+              datePrevision,
 
-                soir:
-                    entreeSoir
-                        ?.main
-                        .feels_like ??
-                    entreeReference
-                        .main
-                        .feels_like,
+              temperatureMin: prevision.temperature.minimum,
 
-                nuit:
-                    entreeNuit
-                        ?.main
-                        .feels_like ??
-                    entreeReference
-                        .main
-                        .feels_like,
+              temperatureMax: prevision.temperature.maximum,
+
+              temperatureRessentie: prevision.temperatureRessentie.jour,
+
+              humidite: prevision.humidite,
+
+              ventKmh: prevision.vent.vitesseKmHeure,
+
+              probabilitePrecipitation: prevision.probabilitePrecipitation,
+
+              condition: prevision.condition,
+
+              description: prevision.description,
+
+              icone: prevision.icone,
+
+              sourceApi: 'OpenWeather',
+
+              donneesCompletes,
+
+              fetchedAt: maintenant,
+
+              expiresAt,
             },
 
-            condition:
-                condition?.main ??
-                'Inconnue',
+            update: {
+              temperatureMin: prevision.temperature.minimum,
 
-            description:
-                condition
-                    ?.description ??
-                'Information indisponible',
+              temperatureMax: prevision.temperature.maximum,
 
-            icone:
-                condition?.icon ??
-                null,
+              temperatureRessentie: prevision.temperatureRessentie.jour,
 
-            iconeUrl:
-                this.construireUrlIcone(
-                    condition?.icon,
-                ),
+              humidite: prevision.humidite,
 
-            probabilitePrecipitation,
+              ventKmh: prevision.vent.vitesseKmHeure,
 
-            pluieMillimetres,
+              probabilitePrecipitation: prevision.probabilitePrecipitation,
 
-            neigeMillimetres,
+              condition: prevision.condition,
 
-            humidite:
-                entreeReference
-                    .main.humidity,
+              description: prevision.description,
 
-            pression:
-                entreeReference
-                    .main.pressure,
+              icone: prevision.icone,
 
-            nuages:
-                entreeReference
-                    .clouds?.all ??
-                0,
+              sourceApi: 'OpenWeather',
 
-            vent:
-                this.transformerVent(
-                    entreeReference
-                        .wind?.speed ??
-                    0,
+              donneesCompletes,
 
-                    entreeReference
-                        .wind?.deg ??
-                    0,
+              fetchedAt: maintenant,
 
-                    entreeReference
-                        .wind?.gust,
-                ),
+              expiresAt,
+            },
+          });
+        } catch (error: unknown) {
+          /*
+           * Une erreur de cache
+           * ne doit jamais faire
+           * ï¿½chouer la mï¿½tï¿½o.
+           */
+          this.logger.warn(
+            `ï¿½chec de la mise en cache de ` +
+              `${prevision.date} pour ` +
+              `placeId=${placeId} : ` +
+              `${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      }),
+    );
 
-            leverSoleil:
-                city?.sunrise
-                    ? this.formaterDateAvecDecalage(
-                        city.sunrise,
-                        decalageSecondes,
-                    )
-                    : null,
+    this.logger.log(
+      `[CACHE SAVE END] Traitement de mise en cache terminï¿½ ` +
+        `pour placeId=${placeId}. Expiration prï¿½vue : ` +
+        `${expiresAt.toISOString()}.`,
+    );
+  }
 
-            coucherSoleil:
-                city?.sunset
-                    ? this.formaterDateAvecDecalage(
-                        city.sunset,
-                        decalageSecondes,
-                    )
-                    : null,
+  // ==================================================
+  // LECTURE DU JSON EN CACHE
+  // ==================================================
 
-            indiceUV:
-                null,
-        };
+  private convertirLigneEnPrevision(ligne: {
+    datePrevision: Date;
+
+    temperatureMin: number | null;
+
+    temperatureMax: number | null;
+
+    temperatureRessentie: number | null;
+
+    humidite: number | null;
+
+    ventKmh: number | null;
+
+    probabilitePrecipitation: number | null;
+
+    condition: string;
+
+    description: string | null;
+
+    icone: string | null;
+
+    donneesCompletes?: unknown;
+  }): PrevisionJournaliereResponse {
+    if (this.estPrevisionComplete(ligne.donneesCompletes)) {
+      return ligne.donneesCompletes;
     }
 
-    // ==================================================
-    // OUTILS FORECAST
-    // ==================================================
+    return this.reconstituerPrevisionPartielle(ligne);
+  }
 
-    private trouverEntreeProche(
-        entrees:
-            OpenWeatherForecastListItem[],
+  private estPrevisionComplete(
+    valeur: unknown,
+  ): valeur is PrevisionJournaliereResponse {
+    return (
+      typeof valeur === 'object' &&
+      valeur !== null &&
+      'date' in valeur &&
+      'temperature' in valeur &&
+      'vent' in valeur
+    );
+  }
 
-        decalageSecondes:
-            number,
+  private reconstituerPrevisionPartielle(ligne: {
+    datePrevision: Date;
 
-        heureCible:
-            number,
-    ): OpenWeatherForecastListItem | null {
-        if (
-            entrees.length ===
-            0
-        ) {
-            return null;
-        }
+    temperatureMin: number | null;
 
-        let meilleureEntree =
-            entrees[0];
+    temperatureMax: number | null;
 
-        let meilleurEcart =
-            this.ecartHeure(
-                entrees[0].dt,
-                decalageSecondes,
-                heureCible,
-            );
+    temperatureRessentie: number | null;
 
-        for (
-            const entree of entrees.slice(
-                1,
-            )
-        ) {
-            const ecart =
-                this.ecartHeure(
-                    entree.dt,
-                    decalageSecondes,
-                    heureCible,
-                );
+    humidite: number | null;
 
-            if (
-                ecart <
-                meilleurEcart
-            ) {
-                meilleureEntree =
-                    entree;
+    ventKmh: number | null;
 
-                meilleurEcart =
-                    ecart;
-            }
-        }
+    probabilitePrecipitation: number | null;
 
-        return meilleureEntree;
-    }
+    condition: string;
 
-    private ecartHeure(
-        timestampUnix:
-            number,
+    description: string | null;
 
-        decalageSecondes:
-            number,
+    icone: string | null;
+  }): PrevisionJournaliereResponse {
+    const minimum = ligne.temperatureMin ?? 0;
 
-        heureCible:
-            number,
-    ): number {
-        const heureLocale =
-            this.extraireHeureLocale(
-                timestampUnix,
-                decalageSecondes,
-            );
+    const maximum = ligne.temperatureMax ?? 0;
 
-        const ecartBrut =
-            Math.abs(
-                heureLocale -
-                heureCible,
-            );
+    const moyenne = (minimum + maximum) / 2;
 
-        return Math.min(
-            ecartBrut,
-            24 -
-            ecartBrut,
+    const ressentie = ligne.temperatureRessentie ?? moyenne;
+
+    const ventKmh = ligne.ventKmh ?? 0;
+
+    return {
+      date: this.formaterDateUtc(ligne.datePrevision),
+
+      resume: null,
+
+      temperature: {
+        matin: moyenne,
+
+        jour: maximum,
+
+        soir: moyenne,
+
+        nuit: minimum,
+
+        minimum,
+
+        maximum,
+      },
+
+      temperatureRessentie: {
+        matin: ressentie,
+
+        jour: ressentie,
+
+        soir: ressentie,
+
+        nuit: ressentie,
+      },
+
+      condition: ligne.condition,
+
+      description: ligne.description ?? 'Information indisponible',
+
+      icone: ligne.icone,
+
+      iconeUrl: this.construireUrlIcone(ligne.icone ?? undefined),
+
+      probabilitePrecipitation: ligne.probabilitePrecipitation ?? 0,
+
+      pluieMillimetres: 0,
+
+      neigeMillimetres: 0,
+
+      humidite: ligne.humidite ?? 0,
+
+      pression: 0,
+
+      nuages: 0,
+
+      vent: {
+        vitesseMetresSeconde: Number((ventKmh / 3.6).toFixed(1)),
+
+        vitesseKmHeure: ventKmh,
+
+        directionDegres: 0,
+
+        rafalesMetresSeconde: null,
+
+        rafalesKmHeure: null,
+      },
+
+      leverSoleil: null,
+
+      coucherSoleil: null,
+
+      indiceUV: null,
+    };
+  }
+
+  private formaterDateUtc(date: Date): string {
+    const annee = date.getUTCFullYear();
+
+    const mois = String(date.getUTCMonth() + 1).padStart(2, '0');
+
+    const jour = String(date.getUTCDate()).padStart(2, '0');
+
+    return `${annee}-${mois}-${jour}`;
+  }
+
+  // ==================================================
+  // APPEL OPENWEATHER : ACTUELLE
+  // ==================================================
+
+  private async appelerMeteoActuelle(
+    latitude: number,
+    longitude: number,
+  ): Promise<OpenWeatherCurrentWeatherResponse> {
+    try {
+      this.logger.debug(
+        `[OPENWEATHER CURRENT] Appel de /weather ` +
+          `pour latitude=${latitude}, longitude=${longitude}.`,
+      );
+
+      const response = await firstValueFrom(
+        this.httpService.get<OpenWeatherCurrentWeatherResponse>(
+          `${this.baseUrl}/weather`,
+          {
+            params: {
+              lat: latitude,
+
+              lon: longitude,
+
+              appid: this.apiKey,
+
+              units: 'metric',
+
+              lang: 'fr',
+            },
+
+            timeout: 15_000,
+
+            headers: {
+              Accept: 'application/json',
+            },
+          },
+        ),
+      );
+
+      if (!response.data) {
+        throw new BadGatewayException(
+          'OpenWeather a retournï¿½ une rï¿½ponse vide pour la mï¿½tï¿½o actuelle.',
         );
+      }
+
+      this.logger.debug(
+        '[OPENWEATHER CURRENT SUCCESS] ' + 'Mï¿½tï¿½o actuelle rï¿½cupï¿½rï¿½e.',
+      );
+
+      return response.data;
+    } catch (error: unknown) {
+      this.gererErreurOpenWeather(error);
     }
+  }
 
-    // ==================================================
-    // VENT
-    // ==================================================
+  // ==================================================
+  // APPEL OPENWEATHER : FORECAST
+  // ==================================================
 
-    private transformerVent(
-        vitesseMetresSeconde:
-            number,
+  private async appelerPrevisions(
+    latitude: number,
+    longitude: number,
+  ): Promise<OpenWeatherForecastResponse> {
+    try {
+      this.logger.debug(
+        `[OPENWEATHER FORECAST] Appel de /forecast ` +
+          `pour latitude=${latitude}, longitude=${longitude}.`,
+      );
 
-        directionDegres:
-            number,
+      const response = await firstValueFrom(
+        this.httpService.get<OpenWeatherForecastResponse>(
+          `${this.baseUrl}/forecast`,
+          {
+            params: {
+              lat: latitude,
 
-        rafalesMetresSeconde?:
-            number,
-    ): VentResponse {
-        return {
-            vitesseMetresSeconde,
+              lon: longitude,
 
-            vitesseKmHeure:
-                this.convertirVentKmHeure(
-                    vitesseMetresSeconde,
-                ),
+              appid: this.apiKey,
 
-            directionDegres,
+              units: 'metric',
 
-            rafalesMetresSeconde:
-                rafalesMetresSeconde ??
-                null,
+              lang: 'fr',
+            },
 
-            rafalesKmHeure:
-                typeof rafalesMetresSeconde ===
-                    'number'
-                    ? this.convertirVentKmHeure(
-                        rafalesMetresSeconde,
-                    )
-                    : null,
-        };
-    }
+            timeout: 15_000,
 
-    private convertirVentKmHeure(
-        vitesseMetresSeconde:
-            number,
-    ): number {
-        return Number(
-            (
-                vitesseMetresSeconde *
-                3.6
-            ).toFixed(1),
+            headers: {
+              Accept: 'application/json',
+            },
+          },
+        ),
+      );
+
+      if (!response.data?.list) {
+        throw new BadGatewayException(
+          'OpenWeather a retournï¿½ une rï¿½ponse vide pour les prï¿½visions.',
         );
+      }
+
+      this.logger.debug(
+        `[OPENWEATHER FORECAST SUCCESS] ` +
+          `${response.data.list.length} point(s) de prï¿½vision reï¿½us.`,
+      );
+
+      return response.data;
+    } catch (error: unknown) {
+      this.gererErreurOpenWeather(error);
+    }
+  }
+
+  // ==================================================
+  // TRANSFORMATION Mï¿½Tï¿½O ACTUELLE
+  // ==================================================
+
+  private transformerMeteoActuelle(
+    donnees: OpenWeatherCurrentWeatherResponse,
+  ): MeteoActuelleResponse {
+    const condition = donnees.weather?.[0];
+
+    const decalageSecondes = donnees.timezone;
+
+    return {
+      latitude: donnees.coord.lat,
+
+      longitude: donnees.coord.lon,
+
+      fuseauHoraire: this.formaterDecalageHoraire(decalageSecondes),
+
+      dateObservation: this.formaterDateAvecDecalage(
+        donnees.dt,
+        decalageSecondes,
+      ),
+
+      temperature: donnees.main.temp,
+
+      temperatureRessentie: donnees.main.feels_like,
+
+      condition: condition?.main ?? 'Inconnue',
+
+      description: condition?.description ?? 'Information indisponible',
+
+      icone: condition?.icon ?? null,
+
+      iconeUrl: this.construireUrlIcone(condition?.icon),
+
+      humidite: donnees.main.humidity,
+
+      pression: donnees.main.pressure,
+
+      nuages: donnees.clouds?.all ?? 0,
+
+      visibiliteMetres: donnees.visibility ?? null,
+
+      vent: this.transformerVent(
+        donnees.wind?.speed ?? 0,
+
+        donnees.wind?.deg ?? 0,
+
+        donnees.wind?.gust,
+      ),
+
+      leverSoleil: donnees.sys?.sunrise
+        ? this.formaterDateAvecDecalage(donnees.sys.sunrise, decalageSecondes)
+        : null,
+
+      coucherSoleil: donnees.sys?.sunset
+        ? this.formaterDateAvecDecalage(donnees.sys.sunset, decalageSecondes)
+        : null,
+
+      indiceUV: null,
+    };
+  }
+
+  // ==================================================
+  // TRANSFORMATION FORECAST
+  // ==================================================
+
+  private transformerPrevisions(
+    donnees: OpenWeatherForecastResponse,
+  ): PrevisionJournaliereResponse[] {
+    const decalageSecondes = donnees.city.timezone;
+
+    const jours = this.regrouperParJour(donnees.list, decalageSecondes);
+
+    return jours
+      .slice(0, 5)
+      .map((jour, index) =>
+        this.transformerJourAgrege(
+          jour,
+          decalageSecondes,
+          index === 0 ? donnees.city : null,
+        ),
+      );
+  }
+
+  private regrouperParJour(
+    entrees: OpenWeatherForecastListItem[],
+
+    decalageSecondes: number,
+  ): JourAgrege[] {
+    const groupes = new Map<string, OpenWeatherForecastListItem[]>();
+
+    for (const entree of entrees) {
+      const dateLocale = this.extraireDateLocale(entree.dt, decalageSecondes);
+
+      const liste = groupes.get(dateLocale) ?? [];
+
+      liste.push(entree);
+
+      groupes.set(dateLocale, liste);
     }
 
-    // ==================================================
-    // VALIDATION
-    // ==================================================
+    return Array.from(groupes.entries()).map(([dateLocale, liste]) => ({
+      dateLocale,
+      entrees: liste,
+    }));
+  }
 
-    private verifierConfiguration(): void {
-        if (!this.apiKey) {
-            throw new InternalServerErrorException(
-                'La variable OPENWEATHER_API_KEY est absente du fichier .env.',
-            );
-        }
+  private transformerJourAgrege(
+    jour: JourAgrege,
 
-        if (!this.baseUrl) {
-            throw new InternalServerErrorException(
-                'La variable OPENWEATHER_BASE_URL est invalide.',
-            );
-        }
+    decalageSecondes: number,
+
+    city: OpenWeatherForecastCity | null,
+  ): PrevisionJournaliereResponse {
+    const entreeMatin = this.trouverEntreeProche(
+      jour.entrees,
+      decalageSecondes,
+      6,
+    );
+
+    const entreeJour = this.trouverEntreeProche(
+      jour.entrees,
+      decalageSecondes,
+      12,
+    );
+
+    const entreeSoir = this.trouverEntreeProche(
+      jour.entrees,
+      decalageSecondes,
+      18,
+    );
+
+    const entreeNuit = this.trouverEntreeProche(
+      jour.entrees,
+      decalageSecondes,
+      0,
+    );
+
+    const entreeReference = entreeJour ?? jour.entrees[0];
+
+    const condition = entreeReference.weather?.[0];
+
+    const minimum = Math.min(
+      ...jour.entrees.map((entree) => entree.main.temp_min ?? entree.main.temp),
+    );
+
+    const maximum = Math.max(
+      ...jour.entrees.map((entree) => entree.main.temp_max ?? entree.main.temp),
+    );
+
+    const probabilitePrecipitation = Math.round(
+      Math.max(...jour.entrees.map((entree) => entree.pop ?? 0)) * 100,
+    );
+
+    const pluieMillimetres = jour.entrees.reduce(
+      (total, entree) => total + (entree.rain?.['3h'] ?? 0),
+      0,
+    );
+
+    const neigeMillimetres = jour.entrees.reduce(
+      (total, entree) => total + (entree.snow?.['3h'] ?? 0),
+      0,
+    );
+
+    return {
+      date: jour.dateLocale,
+
+      resume: null,
+
+      temperature: {
+        matin: entreeMatin?.main.temp ?? entreeReference.main.temp,
+
+        jour: entreeReference.main.temp,
+
+        soir: entreeSoir?.main.temp ?? entreeReference.main.temp,
+
+        nuit: entreeNuit?.main.temp ?? entreeReference.main.temp,
+
+        minimum,
+
+        maximum,
+      },
+
+      temperatureRessentie: {
+        matin: entreeMatin?.main.feels_like ?? entreeReference.main.feels_like,
+
+        jour: entreeReference.main.feels_like,
+
+        soir: entreeSoir?.main.feels_like ?? entreeReference.main.feels_like,
+
+        nuit: entreeNuit?.main.feels_like ?? entreeReference.main.feels_like,
+      },
+
+      condition: condition?.main ?? 'Inconnue',
+
+      description: condition?.description ?? 'Information indisponible',
+
+      icone: condition?.icon ?? null,
+
+      iconeUrl: this.construireUrlIcone(condition?.icon),
+
+      probabilitePrecipitation,
+
+      pluieMillimetres,
+
+      neigeMillimetres,
+
+      humidite: entreeReference.main.humidity,
+
+      pression: entreeReference.main.pressure,
+
+      nuages: entreeReference.clouds?.all ?? 0,
+
+      vent: this.transformerVent(
+        entreeReference.wind?.speed ?? 0,
+
+        entreeReference.wind?.deg ?? 0,
+
+        entreeReference.wind?.gust,
+      ),
+
+      leverSoleil: city?.sunrise
+        ? this.formaterDateAvecDecalage(city.sunrise, decalageSecondes)
+        : null,
+
+      coucherSoleil: city?.sunset
+        ? this.formaterDateAvecDecalage(city.sunset, decalageSecondes)
+        : null,
+
+      indiceUV: null,
+    };
+  }
+
+  // ==================================================
+  // OUTILS FORECAST
+  // ==================================================
+
+  private trouverEntreeProche(
+    entrees: OpenWeatherForecastListItem[],
+
+    decalageSecondes: number,
+
+    heureCible: number,
+  ): OpenWeatherForecastListItem | null {
+    if (entrees.length === 0) {
+      return null;
     }
 
-    private verifierCoordonnees(
-        latitude: number,
-        longitude: number,
-    ): void {
-        if (
-            !Number.isFinite(
-                latitude,
-            ) ||
-            latitude < -90 ||
-            latitude > 90
-        ) {
-            throw new BadRequestException(
-                'La latitude doit être comprise entre -90 et 90.',
-            );
-        }
+    let meilleureEntree = entrees[0];
 
-        if (
-            !Number.isFinite(
-                longitude,
-            ) ||
-            longitude <
-            -180 ||
-            longitude >
-            180
-        ) {
-            throw new BadRequestException(
-                'La longitude doit être comprise entre -180 et 180.',
-            );
-        }
+    let meilleurEcart = this.ecartHeure(
+      entrees[0].dt,
+      decalageSecondes,
+      heureCible,
+    );
+
+    for (const entree of entrees.slice(1)) {
+      const ecart = this.ecartHeure(entree.dt, decalageSecondes, heureCible);
+
+      if (ecart < meilleurEcart) {
+        meilleureEntree = entree;
+
+        meilleurEcart = ecart;
+      }
     }
 
-    // ==================================================
-    // DATES
-    // ==================================================
+    return meilleureEntree;
+  }
 
-    private extraireHeureLocale(
-        timestampUnix:
-            number,
+  private ecartHeure(
+    timestampUnix: number,
 
-        decalageSecondes:
-            number,
-    ): number {
-        const secondesDansLaJournee =
-            (timestampUnix +
-                decalageSecondes) %
-            86_400;
+    decalageSecondes: number,
 
-        const secondesPositives =
-            secondesDansLaJournee <
-                0
-                ? secondesDansLaJournee +
-                86_400
-                : secondesDansLaJournee;
+    heureCible: number,
+  ): number {
+    const heureLocale = this.extraireHeureLocale(
+      timestampUnix,
+      decalageSecondes,
+    );
 
-        return (
-            secondesPositives /
-            3_600
-        );
+    const ecartBrut = Math.abs(heureLocale - heureCible);
+
+    return Math.min(ecartBrut, 24 - ecartBrut);
+  }
+
+  // ==================================================
+  // VENT
+  // ==================================================
+
+  private transformerVent(
+    vitesseMetresSeconde: number,
+
+    directionDegres: number,
+
+    rafalesMetresSeconde?: number,
+  ): VentResponse {
+    return {
+      vitesseMetresSeconde,
+
+      vitesseKmHeure: this.convertirVentKmHeure(vitesseMetresSeconde),
+
+      directionDegres,
+
+      rafalesMetresSeconde: rafalesMetresSeconde ?? null,
+
+      rafalesKmHeure:
+        typeof rafalesMetresSeconde === 'number'
+          ? this.convertirVentKmHeure(rafalesMetresSeconde)
+          : null,
+    };
+  }
+
+  private convertirVentKmHeure(vitesseMetresSeconde: number): number {
+    return Number((vitesseMetresSeconde * 3.6).toFixed(1));
+  }
+
+  // ==================================================
+  // VALIDATION
+  // ==================================================
+
+  private verifierConfiguration(): void {
+    if (!this.apiKey) {
+      throw new InternalServerErrorException(
+        'La variable OPENWEATHER_API_KEY est absente du fichier .env.',
+      );
     }
 
-    private extraireDateLocale(
-        timestampUnix:
-            number,
+    if (!this.baseUrl) {
+      throw new InternalServerErrorException(
+        'La variable OPENWEATHER_BASE_URL est invalide.',
+      );
+    }
+  }
 
-        decalageSecondes:
-            number,
-    ): string {
-        const dateDecalee =
-            new Date(
-                (timestampUnix +
-                    decalageSecondes) *
-                1000,
-            );
-
-        const annee =
-            dateDecalee.getUTCFullYear();
-
-        const mois =
-            String(
-                dateDecalee.getUTCMonth() +
-                1,
-            ).padStart(
-                2,
-                '0',
-            );
-
-        const jour =
-            String(
-                dateDecalee.getUTCDate(),
-            ).padStart(
-                2,
-                '0',
-            );
-
-        return `${annee}-${mois}-${jour}`;
+  private verifierCoordonnees(latitude: number, longitude: number): void {
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+      throw new BadRequestException(
+        'La latitude doit ï¿½tre comprise entre -90 et 90.',
+      );
     }
 
-    private formaterDateAvecDecalage(
-        timestampUnix:
-            number,
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      throw new BadRequestException(
+        'La longitude doit ï¿½tre comprise entre -180 et 180.',
+      );
+    }
+  }
 
-        decalageSecondes:
-            number,
-    ): string {
-        const dateDecalee =
-            new Date(
-                (timestampUnix +
-                    decalageSecondes) *
-                1000,
-            );
+  // ==================================================
+  // DATES
+  // ==================================================
 
-        const annee =
-            dateDecalee.getUTCFullYear();
+  private extraireHeureLocale(
+    timestampUnix: number,
 
-        const mois =
-            String(
-                dateDecalee.getUTCMonth() +
-                1,
-            ).padStart(
-                2,
-                '0',
-            );
+    decalageSecondes: number,
+  ): number {
+    const secondesDansLaJournee = (timestampUnix + decalageSecondes) % 86_400;
 
-        const jour =
-            String(
-                dateDecalee.getUTCDate(),
-            ).padStart(
-                2,
-                '0',
-            );
+    const secondesPositives =
+      secondesDansLaJournee < 0
+        ? secondesDansLaJournee + 86_400
+        : secondesDansLaJournee;
 
-        const heures =
-            String(
-                dateDecalee.getUTCHours(),
-            ).padStart(
-                2,
-                '0',
-            );
+    return secondesPositives / 3_600;
+  }
 
-        const minutes =
-            String(
-                dateDecalee.getUTCMinutes(),
-            ).padStart(
-                2,
-                '0',
-            );
+  private extraireDateLocale(
+    timestampUnix: number,
 
-        const secondes =
-            String(
-                dateDecalee.getUTCSeconds(),
-            ).padStart(
-                2,
-                '0',
-            );
+    decalageSecondes: number,
+  ): string {
+    const dateDecalee = new Date((timestampUnix + decalageSecondes) * 1000);
 
-        return (
-            `${annee}-${mois}-${jour} ` +
-            `${heures}:${minutes}:${secondes}`
-        );
+    const annee = dateDecalee.getUTCFullYear();
+
+    const mois = String(dateDecalee.getUTCMonth() + 1).padStart(2, '0');
+
+    const jour = String(dateDecalee.getUTCDate()).padStart(2, '0');
+
+    return `${annee}-${mois}-${jour}`;
+  }
+
+  private formaterDateAvecDecalage(
+    timestampUnix: number,
+
+    decalageSecondes: number,
+  ): string {
+    const dateDecalee = new Date((timestampUnix + decalageSecondes) * 1000);
+
+    const annee = dateDecalee.getUTCFullYear();
+
+    const mois = String(dateDecalee.getUTCMonth() + 1).padStart(2, '0');
+
+    const jour = String(dateDecalee.getUTCDate()).padStart(2, '0');
+
+    const heures = String(dateDecalee.getUTCHours()).padStart(2, '0');
+
+    const minutes = String(dateDecalee.getUTCMinutes()).padStart(2, '0');
+
+    const secondes = String(dateDecalee.getUTCSeconds()).padStart(2, '0');
+
+    return `${annee}-${mois}-${jour} ` + `${heures}:${minutes}:${secondes}`;
+  }
+
+  private formaterDecalageHoraire(decalageSecondes: number): string {
+    const signe = decalageSecondes < 0 ? '-' : '+';
+
+    const decalageAbsolu = Math.abs(decalageSecondes);
+
+    const heures = String(Math.floor(decalageAbsolu / 3_600)).padStart(2, '0');
+
+    const minutes = String(Math.floor((decalageAbsolu % 3_600) / 60)).padStart(
+      2,
+      '0',
+    );
+
+    return `UTC${signe}${heures}:${minutes}`;
+  }
+
+  // ==================================================
+  // ICï¿½NES
+  // ==================================================
+
+  private construireUrlIcone(codeIcone?: string): string | null {
+    if (!codeIcone) {
+      return null;
     }
 
-    private formaterDecalageHoraire(
-        decalageSecondes:
-            number,
-    ): string {
-        const signe =
-            decalageSecondes <
-                0
-                ? '-'
-                : '+';
+    return 'https://openweathermap.org/img/wn/' + `${codeIcone}@2x.png`;
+  }
 
-        const decalageAbsolu =
-            Math.abs(
-                decalageSecondes,
-            );
+  // ==================================================
+  // ERREURS OPENWEATHER
+  // ==================================================
 
-        const heures =
-            String(
-                Math.floor(
-                    decalageAbsolu /
-                    3_600,
-                ),
-            ).padStart(
-                2,
-                '0',
-            );
-
-        const minutes =
-            String(
-                Math.floor(
-                    (decalageAbsolu %
-                        3_600) /
-                    60,
-                ),
-            ).padStart(
-                2,
-                '0',
-            );
-
-        return `UTC${signe}${heures}:${minutes}`;
+  private gererErreurOpenWeather(error: unknown): never {
+    if (error instanceof BadGatewayException) {
+      throw error;
     }
 
-    // ==================================================
-    // ICÔNES
-    // ==================================================
+    if (error instanceof AxiosError) {
+      const statut = error.response?.status;
 
-    private construireUrlIcone(
-        codeIcone?: string,
-    ): string | null {
-        if (!codeIcone) {
-            return null;
-        }
+      const donnees = error.response?.data;
 
-        return (
-            'https://openweathermap.org/img/wn/' +
-            `${codeIcone}@2x.png`
-        );
-    }
+      // ==============================================
+      // PAS DE Rï¿½PONSE HTTP : TIMEOUT OU Rï¿½SEAU
+      // ==============================================
 
-    // ==================================================
-    // ERREURS OPENWEATHER
-    // ==================================================
+      if (!error.response) {
+        if (error.code === 'ECONNABORTED') {
+          this.logger.error(
+            `[OPENWEATHER ERROR] Timeout dï¿½passï¿½ lors de ` +
+              `l'appel OpenWeather.`,
+          );
 
-    private gererErreurOpenWeather(
-        error: unknown,
-    ): never {
-        if (
-            error instanceof
-            BadGatewayException
-        ) {
-            throw error;
-        }
+          throw new BadGatewayException({
+            message: 'Le service OpenWeather met trop de temps ï¿½ rï¿½pondre.',
 
-        if (
-            error instanceof
-            AxiosError
-        ) {
-            const statut =
-                error.response
-                    ?.status;
+            fournisseur: 'OpenWeather',
 
-            const donnees =
-                error.response
-                    ?.data;
+            type: 'TIMEOUT',
 
-            // ==============================================
-            // PAS DE RÉPONSE HTTP : TIMEOUT OU RÉSEAU
-            // ==============================================
-
-            if (!error.response) {
-                if (error.code === 'ECONNABORTED') {
-                    this.logger.error(
-                        `[OPENWEATHER ERROR] Timeout dépassé lors de ` +
-                        `l'appel OpenWeather.`,
-                    );
-
-                    throw new BadGatewayException({
-                        message:
-                            'Le service OpenWeather met trop de temps à répondre.',
-
-                        fournisseur:
-                            'OpenWeather',
-
-                        type:
-                            'TIMEOUT',
-
-                        statutExterne:
-                            null,
-                    });
-                }
-
-                this.logger.error(
-                    `[OPENWEATHER ERROR] Erreur réseau lors de l'appel ` +
-                    `OpenWeather : ${error.code ?? 'inconnu'}.`,
-                );
-
-                throw new BadGatewayException({
-                    message:
-                        'Impossible de joindre le service OpenWeather (problème réseau).',
-
-                    fournisseur:
-                        'OpenWeather',
-
-                    type:
-                        'NETWORK_ERROR',
-
-                    statutExterne:
-                        null,
-                });
-            }
-
-            this.logger.error(
-                `Échec de l'appel OpenWeather. Statut HTTP : ${statut ??
-                'inconnu'
-                }`,
-
-                typeof donnees ===
-                    'string'
-                    ? donnees
-                    : JSON.stringify(
-                        donnees,
-                    ),
-            );
-
-            // ==============================================
-            // CLÉ INVALIDE
-            // ==============================================
-
-            if (statut === 401) {
-                throw new BadGatewayException({
-                    message:
-                        'La clé OpenWeather est invalide ou n\'a pas accès à cette API.',
-
-                    fournisseur:
-                        'OpenWeather',
-
-                    type:
-                        'AUTHENTICATION_ERROR',
-
-                    statutExterne:
-                        statut,
-                });
-            }
-
-            // ==============================================
-            // LIMITE API
-            // ==============================================
-
-            if (statut === 429) {
-                throw new BadGatewayException({
-                    message:
-                        'La limite de requêtes OpenWeather a été atteinte.',
-
-                    fournisseur:
-                        'OpenWeather',
-
-                    type:
-                        'RATE_LIMIT',
-
-                    statutExterne:
-                        statut,
-                });
-            }
-
-            // ==============================================
-            // OPENWEATHER 5XX
-            // ==============================================
-
-            if (
-                typeof statut === 'number' &&
-                statut >= 500
-            ) {
-                throw new BadGatewayException({
-                    message:
-                        'Le service OpenWeather est temporairement indisponible.',
-
-                    fournisseur:
-                        'OpenWeather',
-
-                    type:
-                        'PROVIDER_UNAVAILABLE',
-
-                    statutExterne:
-                        statut,
-                });
-            }
-
-            // ==============================================
-            // AUTRE ERREUR HTTP
-            // ==============================================
-
-            throw new BadGatewayException({
-                message:
-                    'Impossible de récupérer les données météo.',
-
-                fournisseur:
-                    'OpenWeather',
-
-                type:
-                    'EXTERNAL_API_ERROR',
-
-                statutExterne:
-                    statut ?? null,
-            });
+            statutExterne: null,
+          });
         }
 
         this.logger.error(
-            '[OPENWEATHER ERROR] Erreur inattendue pendant l’appel OpenWeather.',
-
-            error instanceof Error
-                ? error.stack
-                : String(error),
+          `[OPENWEATHER ERROR] Erreur rï¿½seau lors de l'appel ` +
+            `OpenWeather : ${error.code ?? 'inconnu'}.`,
         );
 
         throw new BadGatewayException({
-            message:
-                'Une erreur inattendue est survenue pendant la récupération des données météo.',
+          message:
+            'Impossible de joindre le service OpenWeather (problï¿½me rï¿½seau).',
 
-            fournisseur:
-                'OpenWeather',
+          fournisseur: 'OpenWeather',
 
-            type:
-                'UNKNOWN_ERROR',
+          type: 'NETWORK_ERROR',
+
+          statutExterne: null,
         });
+      }
+
+      this.logger.error(
+        `ï¿½chec de l'appel OpenWeather. Statut HTTP : ${statut ?? 'inconnu'}`,
+
+        typeof donnees === 'string' ? donnees : JSON.stringify(donnees),
+      );
+
+      // ==============================================
+      // CLï¿½ INVALIDE
+      // ==============================================
+
+      if (statut === 401) {
+        throw new BadGatewayException({
+          message:
+            "La clï¿½ OpenWeather est invalide ou n'a pas accï¿½s ï¿½ cette API.",
+
+          fournisseur: 'OpenWeather',
+
+          type: 'AUTHENTICATION_ERROR',
+
+          statutExterne: statut,
+        });
+      }
+
+      // ==============================================
+      // LIMITE API
+      // ==============================================
+
+      if (statut === 429) {
+        throw new BadGatewayException({
+          message: 'La limite de requï¿½tes OpenWeather a ï¿½tï¿½ atteinte.',
+
+          fournisseur: 'OpenWeather',
+
+          type: 'RATE_LIMIT',
+
+          statutExterne: statut,
+        });
+      }
+
+      // ==============================================
+      // OPENWEATHER 5XX
+      // ==============================================
+
+      if (typeof statut === 'number' && statut >= 500) {
+        throw new BadGatewayException({
+          message: 'Le service OpenWeather est temporairement indisponible.',
+
+          fournisseur: 'OpenWeather',
+
+          type: 'PROVIDER_UNAVAILABLE',
+
+          statutExterne: statut,
+        });
+      }
+
+      // ==============================================
+      // AUTRE ERREUR HTTP
+      // ==============================================
+
+      throw new BadGatewayException({
+        message: 'Impossible de rï¿½cupï¿½rer les donnï¿½es mï¿½tï¿½o.',
+
+        fournisseur: 'OpenWeather',
+
+        type: 'EXTERNAL_API_ERROR',
+
+        statutExterne: statut ?? null,
+      });
     }
+
+    this.logger.error(
+      '[OPENWEATHER ERROR] Erreur inattendue pendant lï¿½appel OpenWeather.',
+
+      error instanceof Error ? error.stack : String(error),
+    );
+
+    throw new BadGatewayException({
+      message:
+        'Une erreur inattendue est survenue pendant la rï¿½cupï¿½ration des donnï¿½es mï¿½tï¿½o.',
+
+      fournisseur: 'OpenWeather',
+
+      type: 'UNKNOWN_ERROR',
+    });
+  }
 }
