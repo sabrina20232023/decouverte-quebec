@@ -100,5 +100,8 @@ jobs:
       - name: Lint (bloquant)
         run: npm run lint
 
+      - name: Tests automatises du front-end
+        run: npm test
+
       - name: Build Next.js
         run: npm run build
