@@ -46,6 +46,53 @@ function separerCredit(description: string): {
         : { texte: description, mention: null, lien: null };
 }
 
+function normaliserTexte(valeur: string): string {
+    return valeur.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/**
+ * Un texte est une vraie description s'il n'est pas vide et s'il ne répète pas
+ * simplement l'adresse du lieu (cas fréquent des lieux importés).
+ */
+function estVraieDescription(
+    texte: string | null | undefined,
+    adresses: Array<string | null | undefined>,
+): boolean {
+    if (!texte || texte.trim() === "") {
+        return false;
+    }
+
+    const t = normaliserTexte(texte);
+
+    return !adresses.some((adresse) => adresse && normaliserTexte(adresse) === t);
+}
+
+/** Coordonnées utilisables pour une carte (finies, dans les bornes, pas le point 0,0). */
+function coordonneesValides(latitude: number, longitude: number): boolean {
+    return (
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        Math.abs(latitude) <= 90 &&
+        Math.abs(longitude) <= 180 &&
+        !(latitude === 0 && longitude === 0)
+    );
+}
+
+const LIBELLES_LIENS: Record<string, string> = {
+    OFFICIAL: "Site officiel",
+    BOOKING: "Réservation",
+    WIKIPEDIA: "Wikipédia",
+    FACEBOOK: "Facebook",
+    INSTAGRAM: "Instagram",
+    OTHER: "Lien utile",
+};
+
+function urlHttp(url: string | null | undefined): string | null {
+    const u = url?.trim();
+
+    return u && /^https?:\/\//i.test(u) ? u : null;
+}
+
 export default function PlaceDetailsModal({
     place,
 }: PlaceDetailsModalProps) {
@@ -87,34 +134,64 @@ export default function PlaceDetailsModal({
         .filter(Boolean)
         .join(", ");
 
+    const aCoordonnees = coordonneesValides(
+        place.latitude,
+        place.longitude,
+    );
+
+    const coordonnees = `${place.latitude},${place.longitude}`;
+
     const googleMapsUrl =
         "https://www.google.com/maps/search/?api=1&query=" +
-        encodeURIComponent(
-            `${place.latitude},${place.longitude}`,
-        );
+        encodeURIComponent(coordonnees);
+
+    const itineraireUrl =
+        "https://www.google.com/maps/dir/?api=1&destination=" +
+        encodeURIComponent(coordonnees);
+
+    const openStreetMapUrl =
+        `https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}` +
+        `#map=16/${place.latitude}/${place.longitude}`;
+
+    const aDesInfosPratiques = Boolean(
+        place.horaire?.trim() ||
+        place.tempsVisite?.trim() ||
+        place.prix?.trim() ||
+        place.stationnement?.trim() ||
+        place.accessibilite?.trim() ||
+        place.estGratuit,
+    );
 
     const aContact = Boolean(
         siteOfficiel || place.telephone || place.email,
     );
 
-    const aDesInfosPratiques = Boolean(
-        place.horaire ||
-        place.tempsVisite ||
-        place.prix ||
-        place.stationnement ||
-        place.accessibilite,
-    );
-
     // La ville peut être absente en base (lieux importés).
     const ville = place.ville?.trim() || null;
 
-    const description =
-        place.description ||
-        place.resume ||
-        `${place.nom} est un lieu de la catégorie « ${place.category.nom} » situé ${ville
-            ? `à ${ville} (${place.region.nom}, ${place.region.province.nom})`
-            : `dans la région ${place.region.nom} (${place.region.province.nom})`
-        }. Les informations détaillées seront ajoutées prochainement.`;
+    // Description : on garde toute vraie description enrichie ; une description qui ne
+    // fait que répéter l'adresse est remplacée par un résumé construit à partir des
+    // informations connues (jamais inventées).
+    const adressesConnues = [place.adresse, adresseComplete];
+
+    const descriptionReelle = estVraieDescription(
+        place.description,
+        adressesConnues,
+    )
+        ? (place.description as string)
+        : estVraieDescription(place.resume, adressesConnues)
+            ? (place.resume as string)
+            : null;
+
+    const localisationPhrase = ville
+        ? `située à ${ville}, dans la région ${place.region.nom} (${place.region.province.nom})`
+        : `située dans la région ${place.region.nom} (${place.region.province.nom})`;
+
+    const resumeNaturel =
+        `Découvrez ${place.nom}, une destination de la catégorie « ${place.category.nom} » ${localisationPhrase}.` +
+        (place.estGratuit ? " L'accès y est gratuit." : "");
+
+    const description = descriptionReelle ?? resumeNaturel;
 
     const { texte: texteDescription, mention, lien: lienArticle } =
         separerCredit(description);
@@ -128,6 +205,32 @@ export default function PlaceDetailsModal({
     ]
         .filter(Boolean)
         .join(" · ");
+
+    // Liens utiles : tous les liens enregistrés (sauf le site officiel, déjà dans « Contact »),
+    // plus l'article Wikipédia seulement lorsqu'il a été identifié par l'enrichissement.
+    const liensUtiles: Array<{ url: string; libelle: string }> = [];
+
+    for (const lien of place.links ?? []) {
+        const url = urlHttp(lien.url);
+
+        if (!url || lien.type === "OFFICIAL" || liensUtiles.some((l) => l.url === url)) {
+            continue;
+        }
+
+        liensUtiles.push({
+            url,
+            libelle: LIBELLES_LIENS[lien.type] ?? "Lien utile",
+        });
+    }
+
+    const urlWikipedia = urlHttp(lienArticle);
+
+    if (
+        urlWikipedia &&
+        !liensUtiles.some((l) => l.url === urlWikipedia)
+    ) {
+        liensUtiles.push({ url: urlWikipedia, libelle: "Wikipédia" });
+    }
 
     return (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/65 p-3 backdrop-blur-sm sm:p-6">
@@ -240,6 +343,13 @@ export default function PlaceDetailsModal({
                                     {texteDescription}
                                 </p>
 
+                                {!descriptionReelle && (
+                                    <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-400">
+                                        Aucune description détaillée n&apos;est
+                                        disponible pour ce lieu pour le moment.
+                                    </p>
+                                )}
+
                                 {mention && lienArticle && (
                                     <p className="mt-3 max-w-3xl text-xs leading-5 text-slate-500">
                                         {mention}{" "}
@@ -284,54 +394,91 @@ export default function PlaceDetailsModal({
                                 </section>
                             )}
 
-                            {/* INFORMATIONS PRATIQUES */}
-                            {aDesInfosPratiques && (
-                                <section className="mt-10">
-                                    <h3 className="text-xl font-bold text-slate-950">
-                                        Informations pratiques
-                                    </h3>
+                            {/* INFORMATIONS PRATIQUES : une donnée inconnue est indiquée
+                                « Non renseigné » (jamais présumée gratuite ni ouverte). Si aucune
+                                n'est connue, un seul encadré compact remplace les cinq cartes. */}
+                            <section className="mt-10">
+                                <h3 className="text-xl font-bold text-slate-950">
+                                    Informations pratiques
+                                </h3>
 
-                                    <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                                        {place.horaire && (
+                                {aDesInfosPratiques ? (
+                                    <>
+                                        <div className="mt-5 grid gap-3 sm:grid-cols-2">
                                             <InfoCard
                                                 label="Horaire"
                                                 value={place.horaire}
                                             />
-                                        )}
 
-                                        {place.tempsVisite && (
                                             <InfoCard
                                                 label="Durée conseillée"
                                                 value={place.tempsVisite}
                                             />
-                                        )}
 
-                                        {place.prix && (
                                             <InfoCard
                                                 label="Tarification"
-                                                value={place.prix}
+                                                value={
+                                                    place.prix ??
+                                                    (place.estGratuit
+                                                        ? "Accès gratuit"
+                                                        : null)
+                                                }
                                             />
-                                        )}
 
-                                        {place.stationnement && (
                                             <InfoCard
                                                 label="Stationnement"
                                                 value={place.stationnement}
                                             />
-                                        )}
-                                    </div>
+                                        </div>
 
-                                    {place.accessibilite && (
                                         <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-5">
                                             <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">
                                                 Accessibilité
                                             </p>
 
-                                            <p className="mt-2 text-sm leading-6 text-slate-700">
-                                                {place.accessibilite}
-                                            </p>
+                                            {place.accessibilite ? (
+                                                <p className="mt-2 text-sm leading-6 text-slate-700">
+                                                    {place.accessibilite}
+                                                </p>
+                                            ) : (
+                                                <p className="mt-2 text-sm italic leading-6 text-slate-400">
+                                                    Non renseigné
+                                                </p>
+                                            )}
                                         </div>
-                                    )}
+                                    </>
+                                ) : (
+                                    <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                                        <p className="text-sm leading-6 text-slate-500">
+                                            Les horaires, les tarifs, le stationnement et
+                                            l&apos;accessibilité ne sont pas encore renseignés
+                                            pour ce lieu. Consultez le site officiel ou
+                                            contactez le lieu avant votre visite.
+                                        </p>
+                                    </div>
+                                )}
+                            </section>
+
+                            {/* LIENS UTILES */}
+                            {liensUtiles.length > 0 && (
+                                <section className="mt-10">
+                                    <h3 className="text-xl font-bold text-slate-950">
+                                        Liens utiles
+                                    </h3>
+
+                                    <div className="mt-4 flex flex-wrap gap-2">
+                                        {liensUtiles.map((lien) => (
+                                            <a
+                                                key={lien.url}
+                                                href={lien.url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-blue-700 transition hover:border-blue-300 hover:bg-blue-50"
+                                            >
+                                                {lien.libelle} →
+                                            </a>
+                                        ))}
+                                    </div>
                                 </section>
                             )}
 
@@ -361,14 +508,38 @@ export default function PlaceDetailsModal({
                                         {place.region.province.nom}
                                     </p>
 
-                                    <a
-                                        href={googleMapsUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-slate-950 px-4 text-sm font-bold text-white transition hover:bg-blue-700"
-                                    >
-                                        Voir sur la carte
-                                    </a>
+                                    {aCoordonnees && (
+                                        <>
+                                            <a
+                                                href={googleMapsUrl}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-slate-950 px-4 text-sm font-bold text-white transition hover:bg-blue-700"
+                                            >
+                                                Voir sur la carte
+                                            </a>
+
+                                            <div className="mt-2 grid grid-cols-2 gap-2">
+                                                <a
+                                                    href={itineraireUrl}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:text-blue-700"
+                                                >
+                                                    Itinéraire
+                                                </a>
+
+                                                <a
+                                                    href={openStreetMapUrl}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:text-blue-700"
+                                                >
+                                                    OpenStreetMap
+                                                </a>
+                                            </div>
+                                        </>
+                                    )}
                                 </section>
 
                                 {/* CONTACT */}
@@ -440,17 +611,25 @@ function InfoCard({
     value,
 }: {
     label: string;
-    value: string;
+    value: string | null | undefined;
 }) {
+    const renseigne = Boolean(value && value.trim() !== "");
+
     return (
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
             <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">
                 {label}
             </p>
 
-            <p className="mt-2 text-sm font-semibold leading-6 text-slate-700">
-                {value}
-            </p>
+            {renseigne ? (
+                <p className="mt-2 text-sm font-semibold leading-6 text-slate-700">
+                    {value?.replace(/(\d) h/g, "$1\u00A0h")}
+                </p>
+            ) : (
+                <p className="mt-2 text-sm italic leading-6 text-slate-400">
+                    Non renseigné
+                </p>
+            )}
         </div>
     );
 }

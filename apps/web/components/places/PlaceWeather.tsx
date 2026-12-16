@@ -199,8 +199,8 @@ function ForecastCard({
                 forecast.date,
             )}`}
             className={`flex w-full min-w-0 cursor-pointer flex-col items-center rounded-2xl border bg-white p-2.5 text-center shadow-sm transition hover:border-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${selected
-                    ? "border-blue-500 ring-2 ring-blue-200"
-                    : "border-blue-100"
+                ? "border-blue-500 ring-2 ring-blue-200"
+                : "border-blue-100"
                 }`}
         >
             <p className="text-xs font-bold capitalize text-slate-800">
@@ -287,6 +287,9 @@ function WeatherContent({
     const [loading, setLoading] = useState(validCoordinates);
     const [weatherError, setWeatherError] = useState(false);
     const [forecastError, setForecastError] = useState(false);
+    const [dateMessage, setDateMessage] = useState<string | null>(
+        null,
+    );
 
     // Jour affiché en détail : celui choisi, sinon le premier jour.
     const selectedForecast =
@@ -295,6 +298,38 @@ function WeatherContent({
         ) ??
         forecasts[0] ??
         null;
+
+    // Période couverte par les prévisions (première et dernière date).
+    const premiereDate = forecasts[0]?.date ?? null;
+    const derniereDate =
+        forecasts[forecasts.length - 1]?.date ?? null;
+
+    function choisirDateVisite(valeur: string) {
+        if (!valeur) {
+            setDateMessage(null);
+            return;
+        }
+
+        const trouvee = forecasts.find(
+            (forecast) => forecast.date === valeur,
+        );
+
+        if (trouvee) {
+            setSelectedDate(valeur);
+            setDateMessage(null);
+            return;
+        }
+
+        if (premiereDate && derniereDate) {
+            setDateMessage(
+                `Les prévisions couvrent du ${formaterDateLongue(
+                    premiereDate,
+                )} au ${formaterDateLongue(
+                    derniereDate,
+                )}. Choisissez une date dans cette période.`,
+            );
+        }
+    }
 
     useEffect(() => {
         if (!validCoordinates || latitude === undefined || longitude === undefined) {
@@ -464,6 +499,43 @@ function WeatherContent({
 
                         {forecasts.length > 0 ? (
                             <>
+                                {premiereDate && derniereDate && (
+                                    <div className="mt-4">
+                                        <label
+                                            htmlFor="date-visite"
+                                            className="text-xs font-bold text-slate-700"
+                                        >
+                                            Date de visite
+                                        </label>
+
+                                        <input
+                                            id="date-visite"
+                                            type="date"
+                                            value={
+                                                selectedForecast?.date ??
+                                                ""
+                                            }
+                                            min={premiereDate}
+                                            max={derniereDate}
+                                            onChange={(event) =>
+                                                choisirDateVisite(
+                                                    event.target.value,
+                                                )
+                                            }
+                                            className="mt-1 w-full rounded-xl border border-blue-100 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                                        />
+
+                                        {dateMessage && (
+                                            <p
+                                                role="alert"
+                                                className="mt-2 text-xs leading-5 text-amber-700"
+                                            >
+                                                {dateMessage}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+
                                 <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-3">
                                     {forecasts.map((forecast) => (
                                         <ForecastCard
@@ -473,11 +545,12 @@ function WeatherContent({
                                                 forecast.date ===
                                                 selectedForecast?.date
                                             }
-                                            onSelect={() =>
+                                            onSelect={() => {
                                                 setSelectedDate(
                                                     forecast.date,
-                                                )
-                                            }
+                                                );
+                                                setDateMessage(null);
+                                            }}
                                         />
                                     ))}
                                 </div>
@@ -607,8 +680,10 @@ function WeatherContent({
                                 )}
 
                                 <p className="mt-3 text-xs leading-5 text-slate-500">
-                                    Choisissez un jour pour voir son
-                                    détail : températures, vent,
+                                    Les prévisions couvrent les 5
+                                    prochains jours. Choisissez une
+                                    date de visite ou une carte pour voir
+                                    le détail : températures, vent,
                                     humidité et précipitations.
                                 </p>
                             </>

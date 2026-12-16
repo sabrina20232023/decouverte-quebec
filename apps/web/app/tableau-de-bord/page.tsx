@@ -5,9 +5,9 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { getWeatherForecast } from "@/lib/weather";
 import {
-    getLieuxConsultes,
-    getPreferences,
-    setPreferences,
+    chargerLieuxConsultes,
+    chargerPreferences,
+    enregistrerPreferences,
     viderLieuxConsultes,
     type LieuConsulte,
     type Preferences,
@@ -58,6 +58,7 @@ export default function TableauDeBordPage() {
     const [erreur, setErreur] = useState("");
 
     const [consultes, setConsultes] = useState<LieuConsulte[]>([]);
+    const [consultesChargees, setConsultesChargees] = useState(false);
     const [preferences, setPrefs] = useState<Preferences>({
         province: "",
         dateVisite: "",
@@ -65,10 +66,24 @@ export default function TableauDeBordPage() {
     const [message, setMessage] = useState("");
     const [meteo, setMeteo] = useState<Record<number, Meteo>>({});
 
-    // Donnees locales (consultations et preferences)
+    // Consultations et preferences : compte (serveur) si connecte,
+    // sinon navigateur.
     useEffect(() => {
-        setConsultes(getLieuxConsultes());
-        setPrefs(getPreferences());
+        let actif = true;
+
+        void chargerLieuxConsultes().then((liste) => {
+            if (!actif) return;
+            setConsultes(liste);
+            setConsultesChargees(true);
+        });
+
+        void chargerPreferences().then((prefs) => {
+            if (actif) setPrefs(prefs);
+        });
+
+        return () => {
+            actif = false;
+        };
     }, []);
 
     // Favoris (serveur)
@@ -155,14 +170,28 @@ export default function TableauDeBordPage() {
         };
     }, [favoris, preferences.dateVisite]);
 
-    function enregistrer(event: FormEvent<HTMLFormElement>) {
+    async function enregistrer(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        setPreferences(preferences);
-        setMessage("Vos préférences ont été enregistrées.");
+
+        const resultat = await enregistrerPreferences(preferences);
+
+        if (resultat.serveur) {
+            setMessage(
+                "Vos préférences ont été enregistrées sur votre compte.",
+            );
+        } else if (resultat.erreur) {
+            setMessage(
+                `Préférences enregistrées sur cet appareil seulement : ${resultat.erreur}`,
+            );
+        } else {
+            setMessage(
+                "Préférences enregistrées sur cet appareil. Connectez-vous pour les conserver sur votre compte.",
+            );
+        }
     }
 
-    function vider() {
-        viderLieuxConsultes();
+    async function vider() {
+        await viderLieuxConsultes();
         setConsultes([]);
     }
 
@@ -198,7 +227,7 @@ export default function TableauDeBordPage() {
                 </h2>
 
                 <form
-                    onSubmit={enregistrer}
+                    onSubmit={(event) => void enregistrer(event)}
                     className="mt-4 flex flex-wrap items-end gap-4"
                 >
                     <div>
@@ -362,8 +391,8 @@ export default function TableauDeBordPage() {
                                         ) : m === "hors-plage" ? (
                                             <p className="text-slate-600">
                                                 Pas de prévision pour cette
-                                                date (disponible environ 8
-                                                jours à l&apos;avance).
+                                                date (les prévisions couvrent
+                                                les 5 prochains jours).
                                             </p>
                                         ) : m === "indisponible" ? (
                                             <p className="text-slate-600">
@@ -421,7 +450,7 @@ export default function TableauDeBordPage() {
                     {consultes.length > 0 && (
                         <button
                             type="button"
-                            onClick={vider}
+                            onClick={() => void vider()}
                             className="text-sm font-bold text-slate-500 hover:text-red-700"
                         >
                             Effacer l&apos;historique
@@ -429,7 +458,11 @@ export default function TableauDeBordPage() {
                     )}
                 </div>
 
-                {consultes.length === 0 ? (
+                {!consultesChargees ? (
+                    <p className="mt-4 text-slate-600">
+                        Chargement de l&apos;historique...
+                    </p>
+                ) : consultes.length === 0 ? (
                     <p className="mt-4 text-slate-600">
                         Aucun lieu consulté pour le moment.
                     </p>

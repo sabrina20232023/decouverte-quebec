@@ -40,7 +40,29 @@ export default function Footer() {
             </div>
 
             <div className="border-t border-slate-800 px-6 py-5 text-center text-sm text-slate-500">
-                © 2026 Découverte Canada
+                <p>© 2026 Découverte Canada</p>
+
+                <p className="mt-1 text-xs">
+                    Données des lieux :{" "}
+                    <a
+                        href="https://www.openstreetmap.org/copyright"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline underline-offset-2 transition hover:text-slate-300"
+                    >
+                        © contributeurs OpenStreetMap
+                    </a>
+                    , via{" "}
+                    <a
+                        href="https://www.geoapify.com/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline underline-offset-2 transition hover:text-slate-300"
+                    >
+                        Geoapify
+                    </a>
+                    .
+                </p>
             </div>
         </footer>
     );
